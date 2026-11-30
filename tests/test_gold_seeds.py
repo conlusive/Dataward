@@ -1,4 +1,5 @@
 import csv
+import re
 from datetime import date, datetime
 from pathlib import Path
 
@@ -107,3 +108,24 @@ def test_the_seed_files_list_every_survey_value_and_report_the_catch_all_share(
         "positions_other": pytest.approx(1 / 5),
         "cities_unspecified": pytest.approx(1 / 5),
     }
+
+
+def _category_map() -> dict[str, str]:
+    path = Path(__file__).parent.parent / "warehouse" / "seeds" / "category_map.csv"
+    with path.open(encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    mapping = {row["category_raw"]: row["category"] for row in rows}
+    assert len(mapping) == len(rows), "a raw direction is listed twice"
+    return mapping
+
+
+def test_a_direction_is_renamed_once_never_in_a_chain() -> None:
+    mapping = _category_map()
+
+    assert set(mapping.values()).isdisjoint(mapping)
+
+
+def test_no_two_published_names_differ_only_in_case_spaces_or_hyphens() -> None:
+    names = set(_category_map().values())
+
+    assert len({re.sub(r"[\s_-]+", "", name).lower() for name in names}) == len(names)

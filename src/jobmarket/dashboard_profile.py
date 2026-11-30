@@ -9,6 +9,7 @@ Matching and the learning plan work on the vacancy catalog (``fct_vacancy_catalo
 """
 
 import contextlib
+import csv
 import json
 import os
 import tempfile
@@ -42,6 +43,8 @@ FITS, FITS_PARTLY, FITS_WEAKLY = (
 )
 ACTIVITY_DAYS = 400  # how far back the answer history is kept
 DEFAULT_GOAL = 5  # answers a day that count as "a good day"
+# the seed dbt renames directions with; not shipped to the public image, which keeps no profiles
+CATEGORY_MAP = Path(__file__).parents[2] / "warehouse" / "seeds" / "category_map.csv"
 
 
 def default_path() -> Path:
@@ -50,6 +53,16 @@ def default_path() -> Path:
 
 def _text(value: Any, limit: int) -> str:
     return str(value).strip()[:limit] if value is not None else ""
+
+
+def _current_category(name: str) -> str:
+    """The published name of a direction, for a profile saved before two spellings were merged."""
+    try:
+        with CATEGORY_MAP.open(encoding="utf-8", newline="") as file:
+            renamed = {row["category_raw"]: row["category"] for row in csv.DictReader(file)}
+    except FileNotFoundError:
+        return name
+    return renamed.get(name, name)
 
 
 @dataclass
@@ -132,7 +145,7 @@ class Profile:
             min_salary = 0
         return cls(
             name=_text(raw.get("name"), MAX_NAME),
-            category=_text(raw.get("category"), MAX_TEXT),
+            category=_current_category(_text(raw.get("category"), MAX_TEXT)),
             level=level if level in LEVELS else "",
             min_salary=min_salary,
             remote=bool(raw.get("remote")),

@@ -1,0 +1,12 @@
+version: 2
+
+seeds:
+  - name: category_map
+    description: >
+      The two sites name some directions differently ("CPP" and "C++"). Every raw name listed here is
+      published under one name; a name that is not listed stays as it is. Maintained by hand.
+    columns:
+      - name: category_raw
+        tests: [unique, not_null]
+      - name: category
+        tests: [not_null]

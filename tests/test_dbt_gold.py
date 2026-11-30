@@ -306,6 +306,26 @@ def test_the_market_overview_counts_open_new_and_closed_vacancies_per_day_and_le
     ]
 
 
+def test_two_spellings_of_a_direction_are_published_as_one(db: Path) -> None:
+    con = duckdb.connect(str(db))
+    for vid, category in (("dou:1", "Python"), ("dou:2", "Sysadmin"), ("dou:3", "SysAdmin")):
+        con.execute("UPDATE silver_vacancies SET category = ? WHERE id = ?", [category, vid])
+    con.close()
+
+    _dbt(db, "build", "--vars", SMALL)
+
+    assert _rows(
+        db,
+        "SELECT category, open_vacancies FROM fct_market_daily "
+        "WHERE date = DATE '2026-11-03' ORDER BY category",
+    ) == [("Python", 1), ("SysAdmin", 2)]
+    assert _rows(
+        db,
+        "SELECT DISTINCT category FROM fct_vacancy_catalog "
+        "WHERE category IS NOT NULL ORDER BY category",
+    ) == [("Python",), ("SysAdmin",)]
+
+
 def test_with_the_default_thresholds_these_few_rows_publish_nothing(db: Path) -> None:
     _dbt(db, "build")
 

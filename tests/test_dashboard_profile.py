@@ -127,6 +127,10 @@ def test_a_hand_edited_file_is_coerced_not_trusted(tmp_path: Path) -> None:
 
 
 # ---- changing it -------------------------------------------------------------------------------
+def test_a_direction_saved_under_its_old_name_follows_the_new_one() -> None:
+    assert pr.Profile.from_dict({"category": "CPP"}).category == "C++"
+
+
 def test_a_skill_in_both_lists_counts_as_known() -> None:
     profile = pr.Profile()
 
