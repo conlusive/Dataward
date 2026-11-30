@@ -7,6 +7,7 @@ that list benefits are ignored.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
@@ -129,6 +130,10 @@ class DictionaryExtractor:
             found.append((spelling.skill, i, end, confirmed))
             i = end
         return found
+
+    def mentions(self, text: str) -> Counter[str]:
+        """How often each skill is mentioned in a text that has no vacancy sections (a resume)."""
+        return Counter(skill.id for skill, _, _, _ in self._matches(text))
 
     def extract(self, title: str, description: str) -> dict[str, Found]:
         """Skills of one vacancy: the title counts as required, the description by its sections."""

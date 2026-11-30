@@ -16,14 +16,21 @@ from streamlit.testing.v1 import AppTest  # noqa: E402  (after the skip on purpo
 
 from jobmarket import dashboard_data as dd  # noqa: E402
 from jobmarket import dashboard_profile as pr  # noqa: E402
+from jobmarket import dashboard_resume as dr  # noqa: E402
+from jobmarket import dashboard_ui as ui  # noqa: E402
 from tests.dashboard_fixtures import write_catalog, write_export  # noqa: E402
 
 ROOT = Path(__file__).parent.parent / "dashboard"
 PAGES = [
-    "home", "catalog", "fit", "saved", "profile", "learn", "practice", "market", "skills", "salary",
-    "system",
+    "home", "catalog", "resume", "fit", "saved", "profile", "learn", "practice", "market",
+    "skills", "salary", "system",
 ]  # fmt: skip
 NBSP = " "  # thousands are separated by a no-break space
+
+
+@pytest.fixture(autouse=True)
+def _quiet_resume_queue() -> None:
+    dr._recent.clear()  # every AppTest is the same visitor to the resume limits
 
 
 @pytest.fixture
@@ -299,11 +306,12 @@ def test_a_vacancy_row_has_one_kind_of_fact_per_line() -> None:
     row = {
         "title": "Data Engineer", "company": "Acme", "seniority": "senior",
         "salary_usd_min": 3000, "salary_usd_max": 4500,
+        "skills": ["Python", "SQL", "Go", "Java", "Rust"], "have": ["Python", "SQL", "Go", "Java"],
     }  # fmt: skip
 
     lines = ui._row_label(row, 0.8).split("\n")
     assert lines[0] == "**Data Engineer**" and lines[1] == "Acme · senior"
-    assert lines[2].startswith("`") and lines[2].endswith("*збіг 80%*")
+    assert lines[2].startswith("`") and lines[2].endswith("*збіг 80% (4 з 5)*")
     bare = {**row, "company": None, "seniority": dd.NO_LEVEL, "salary_usd_min": None,
             "salary_usd_max": None}  # fmt: skip
     assert ui._row_label(bare, None) == "**Data Engineer**"  # no empty lines
@@ -434,7 +442,10 @@ def test_the_search_filters_by_title_or_company(with_catalog: Path) -> None:
     app = _run("catalog")
 
     app.text_input(key="cat_q").input("python").run()
-    assert _titles(app) == ["Senior Python Developer", "Middle Python Engineer"]
+    # the two with the word in the title first, then the one that only lists the skill
+    assert _titles(app) == [
+        "Senior Python Developer", "Middle Python Engineer", "DevOps Engineer",
+    ]  # fmt: skip
 
     app.text_input(key="cat_q").input("acme").run()
     assert _titles(app) == ["Senior Python Developer", "QA Automation Engineer"]
@@ -500,9 +511,9 @@ def test_the_selection_tabs_show_what_the_sample_asks_for_and_who_hires(
 def test_the_list_follows_the_search(with_catalog: Path) -> None:
     app = _run("catalog")
 
-    app.text_input(key="cat_q").input("python").run()
+    app.text_input(key="cat_q").input("sql").run()
 
-    assert _titles(app) == ["Senior Python Developer", "Middle Python Engineer"]
+    assert sorted(_titles(app)) == ["Middle Python Engineer", "QA Automation Engineer"]
 
 
 def test_home_lists_the_freshest_open_vacancies_as_tiles_when_there_is_a_catalog(
@@ -580,15 +591,135 @@ def test_a_vacancy_card_is_escaped(tmp_path: Path) -> None:
     assert "<script>" not in _markdown(app) and "<b>x</b>" not in _markdown(app)
 
 
+def _chips(app: AppTest) -> list[str]:
+    """The labels of the active filters; each is a button that removes its filter."""
+    return [b.label for b in app.button if b.key and b.key.startswith("cat_chip_")]
+
+
 def test_the_catalog_names_its_active_filters(with_catalog: Path) -> None:
     app = _run("catalog")
-    assert "Статус: відкриті" in _markdown(app)  # the default is itself a filter, so it is shown
+    assert _chips(app) == ["Статус: відкриті ✕"]  # the default is itself a filter, so it is shown
 
     app.text_input(key="cat_q").input("python").run()
     app.toggle(key="cat_open").set_value(False).run()
 
-    html = _markdown(app)
-    assert "Пошук: python" in html and "Статус: відкриті" not in html
+    assert _chips(app) == ["Пошук: python ✕"]
+
+
+def test_a_click_on_an_active_filter_removes_it(with_catalog: Path) -> None:
+    app = _run("catalog")
+    app.multiselect(key="cat_dirs").set_value(["QA"]).run()
+
+    app.button(key="cat_chip_cat_dirs").click().run()
+
+    assert app.multiselect(key="cat_dirs").value == [] and _found(app) == "5"
+
+
+def test_removing_the_open_only_chip_brings_closed_vacancies_back(with_catalog: Path) -> None:
+    app = _run("catalog")
+
+    app.button(key="cat_chip_cat_open").click().run()
+
+    assert _found(app) == "6" and not _chips(app)
+
+
+def test_the_catalog_filters_by_city(with_catalog: Path) -> None:
+    app = _run("catalog")
+
+    app.multiselect(key="cat_cities").set_value(["Київ"]).run()
+
+    assert _titles(app) == ["Senior Python Developer"]  # v4 is in Kyiv too but closed
+    assert "Місто: Київ ✕" in _chips(app)
+
+
+def test_the_experience_limit_drops_those_asking_for_more_or_naming_none(
+    with_catalog: Path,
+) -> None:
+    app = _run("catalog")
+
+    app.selectbox(key="cat_experience").select("до 3 років").run()
+
+    assert _titles(app) == ["Middle Python Engineer"]
+
+
+def test_a_typo_in_the_search_is_corrected_and_said_so(with_catalog: Path) -> None:
+    app = _run("catalog")
+
+    app.text_input(key="cat_q").input("pyhton").run()
+
+    assert _titles(app)[0] == "Senior Python Developer"
+    assert any("показано «python»" in i.value for i in app.info)
+    assert app.text_input(key="cat_q").value == "pyhton"  # what was typed stays in the box
+
+
+def test_when_nothing_is_found_a_filter_to_drop_is_offered_with_the_count(
+    with_catalog: Path,
+) -> None:
+    app = _run("catalog")
+    app.multiselect(key="cat_dirs").set_value(["QA"]).run()
+    app.multiselect(key="cat_cities").set_value(["Київ"]).run()
+    offer = app.button(key="cat_loosen_cat_cities")
+    assert offer.label == "Прибрати «Місто: Київ» і побачити 1"
+
+    offer.click().run()
+
+    assert _titles(app) == ["QA Automation Engineer"]
+
+
+def test_a_filter_to_drop_is_offered_even_when_the_search_has_a_typo(
+    with_catalog: Path,
+) -> None:
+    app = _run("catalog")
+    app.multiselect(key="cat_dirs").set_value(["QA"]).run()
+    app.text_input(key="cat_q").input("pyhton").run()
+    offer = app.button(key="cat_loosen_cat_dirs")
+    assert offer.label == "Прибрати «Напрямок: QA» і побачити 3"
+
+    offer.click().run()
+
+    assert len(_titles(app)) == 3
+
+
+def test_the_search_and_filters_survive_a_visit_to_another_page(with_catalog: Path) -> None:
+    app = _run("catalog")
+    app.text_input(key="cat_q").input("python").run()
+    app.multiselect(key="cat_cities").set_value(["Київ"]).run()
+
+    app.switch_page("views/market.py").run()
+    app.switch_page("views/catalog.py").run()
+
+    assert app.text_input(key="cat_q").value == "python"
+    assert app.multiselect(key="cat_cities").value == ["Київ"]
+
+
+def test_a_choice_the_refreshed_data_no_longer_offers_is_dropped(with_catalog: Path) -> None:
+    app = _run("catalog")
+
+    app.session_state["cat_dirs"] = ["Cobol", "QA"]
+    app.session_state["cat_min_salary"] = 10**9
+    app.run()
+
+    assert not app.exception and app.multiselect(key="cat_dirs").value == ["QA"]
+    assert app.slider(key="cat_min_salary").value <= app.slider(key="cat_min_salary").max
+
+
+def test_a_search_is_ordered_by_relevance_and_the_rest_by_date(with_catalog: Path) -> None:
+    app = _run("catalog")
+    assert app.selectbox(key="cat_sort").value == dd.NEWEST
+
+    app.text_input(key="cat_q").input("python").run()
+
+    assert app.selectbox(key="cat_sort").value == dd.RELEVANCE
+
+
+def test_a_sort_picked_by_hand_stays_through_a_new_search(with_catalog: Path) -> None:
+    app = _run("catalog")
+    by_name = next(name for name in dd.SORTS if name not in (dd.NEWEST, dd.RELEVANCE, dd.BY_MATCH))
+    app.selectbox(key="cat_sort").select(by_name).run()
+
+    app.text_input(key="cat_q").input("python").run()
+
+    assert app.selectbox(key="cat_sort").value == by_name
 
 
 def test_the_catalog_source_filter_is_a_set_of_pills(with_catalog: Path) -> None:
@@ -598,7 +729,7 @@ def test_the_catalog_source_filter_is_a_set_of_pills(with_catalog: Path) -> None
     app.run()
 
     assert _titles(app) == ["Middle Python Engineer"]  # v4 is djinni too but closed
-    assert "Джерело: djinni" in _markdown(app)
+    assert "Джерело: djinni ✕" in _chips(app)
 
 
 # ---- the profile ------------------------------------------------------------------------------
@@ -970,7 +1101,9 @@ def test_a_vacancy_card_says_how_it_fits_the_profile_and_can_be_saved(
         tmp_path / "c", 0
     )  # v1: Python, Django, Docker; Python, Django required
 
-    assert "Збіг із вашим профілем: <b>40%</b>; бракує: Django, Docker" in _markdown(app)
+    html = _markdown(app)
+    assert "<b>40%</b>" in html and "збіг навичок із вашим профілем" in html
+    assert "+ Django" in html and "+ Docker" in html and "✓ Python" in html
     app.button(key="save_v1").click().run()
 
     saved = pr.load().saved
@@ -1414,3 +1547,182 @@ def test_every_page_has_the_age_of_the_data_at_the_foot_of_the_menu(
         app = _run(page)
         foot = [m.value for m in app.sidebar.markdown if 'class="dw-sidefoot"' in m.value]
         assert foot and "дані оновлено" in foot[0] and "<a " not in foot[0]
+
+
+# ---- matching by a resume ---------------------------------------------------------------------
+RESUME = b"Backend developer. Python and Django, Docker."
+
+
+def _upload(app: AppTest, data: bytes = RESUME, name: str = "cv.txt") -> AppTest:
+    app.file_uploader[0].set_value((name, data, "text/plain")).run()
+    assert not app.exception, app.exception
+    return app
+
+
+def _infos(app: AppTest) -> str:
+    return " ".join(i.value for i in app.info)
+
+
+def test_before_a_resume_the_page_only_asks_for_one(with_catalog: Path) -> None:
+    app = _run("resume")
+
+    assert len(app.file_uploader) == 1 and not app.metric and not _titles(app, "res")
+    assert any("не зберігається" in c.value for c in app.caption)
+
+
+def test_a_resume_ranks_the_open_vacancies_by_fit(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    assert sorted(app.multiselect(key="res_pick").value) == ["Django", "Docker", "Python"]
+    assert _titles(app, "res") == [
+        "Senior Python Developer",
+        "DevOps Engineer",
+        "Middle Python Engineer",
+        "QA Automation Engineer",
+    ]
+    assert _metrics(app) == {
+        "01 · Підходять": "2",
+        "02 · Підходять частково": "0",  # one shared skill is not enough
+        "03 · Зі спільними навичками": "4",
+    }
+    assert "SQL · 2" in _markdown(app)  # what is missing, and in how many vacancies
+
+
+def test_the_uploaded_file_is_dropped_from_the_server_once_read(
+    with_catalog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from streamlit.runtime.memory_uploaded_file_manager import MemoryUploadedFileManager
+
+    dropped: list[str] = []
+    remove = MemoryUploadedFileManager.remove_file
+
+    def spy(manager: MemoryUploadedFileManager, session_id: str, file_id: str) -> None:
+        dropped.append(file_id)
+        remove(manager, session_id, file_id)
+
+    monkeypatch.setattr(MemoryUploadedFileManager, "remove_file", spy)
+
+    app = _upload(_run("resume"))
+
+    assert len(dropped) == 1 and app.file_uploader[0].value is None
+
+
+def test_a_file_that_cannot_be_read_is_refused_with_the_reason(with_catalog: Path) -> None:
+    app = _upload(_run("resume"), b"not a pdf at all", "cv.pdf")
+
+    assert [e.value for e in app.error] == [dr.NOT_THAT_TYPE.format(kind="PDF")]
+    assert not _titles(app, "res") and ui.RESUME_SKILLS not in app.session_state
+
+
+def test_a_good_file_after_a_bad_one_clears_the_error(with_catalog: Path) -> None:
+    app = _upload(_run("resume"), b"not a pdf at all", "cv.pdf")
+
+    _upload(app)
+
+    assert not app.error and _titles(app, "res")
+
+
+def test_a_resume_without_known_skills_lets_them_be_added_by_hand(with_catalog: Path) -> None:
+    app = _upload(_run("resume"), b"I like long walks.")
+    assert "Список навичок порожній" in _infos(app)
+
+    app.multiselect(key="res_pick").select("Java").run()
+
+    assert not app.exception and "немає жодної" in _infos(app)  # the Java one is closed
+
+
+def test_the_reason_a_file_was_refused_is_not_repeated_on_the_next_visit(
+    with_catalog: Path,
+) -> None:
+    app = _upload(_run("resume"), b"not a pdf at all", "cv.pdf")
+
+    app = app.switch_page("views/market.py").run()
+    app = app.switch_page("views/resume.py").run()
+
+    assert not app.exception and not app.error
+
+
+def test_skills_all_removed_by_hand_are_not_blamed_on_the_resume(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.multiselect(key="res_pick").unselect("Python").unselect("Django").unselect("Docker").run()
+
+    assert "Список навичок порожній" in _infos(app)
+    assert "не знайшлося" not in _infos(app)
+
+
+def test_a_skill_taken_away_changes_the_ranking(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.multiselect(key="res_pick").unselect("Python").unselect("Django").run()
+
+    assert _titles(app, "res")[0] == "DevOps Engineer"
+    assert "Middle Python Engineer" not in _titles(app, "res")
+
+
+def test_only_the_suitable_vacancies_can_be_shown(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.session_state["res_show"] = "лише ті, що підходять"
+    app.run()
+
+    assert _titles(app, "res") == ["Senior Python Developer", "DevOps Engineer"]
+
+
+def test_the_resume_page_filters_narrow_the_matches_and_can_be_cleared(
+    with_catalog: Path,
+) -> None:
+    app = _upload(_run("resume"))
+
+    app.multiselect(key="res_dirs").select("QA").run()
+    assert _titles(app, "res") == ["QA Automation Engineer"]
+
+    app.toggle(key="res_remote").set_value(True)
+    app.session_state["res_levels"] = ["senior"]
+    app.run()
+    app.button(key="res_clear").click().run()
+
+    assert len(_titles(app, "res")) == 4
+
+
+def test_removing_the_resume_forgets_its_skills(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.button(key="res_remove").click().run()
+
+    assert not app.exception and not app.metric and ui.RESUME_SKILLS not in app.session_state
+
+
+def test_the_catalog_counts_the_fit_from_the_resume_until_told_not_to(
+    with_catalog: Path,
+) -> None:
+    app = _upload(_run("resume"))
+    app = app.switch_page("views/catalog.py").run()
+    assert any("з вашим резюме" in c.value for c in app.caption)
+    assert "збіг 100%" in _row(app, "Senior Python Developer").label
+
+    app.button(key="cat_forget_resume").click().run()
+
+    assert not app.exception
+    assert "збіг" not in _row(app, "Senior Python Developer").label
+
+
+def test_the_resume_stays_through_a_visit_to_another_page(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+    app.multiselect(key="res_dirs").select("QA").run()
+
+    app = app.switch_page("views/market.py").run()
+    app = app.switch_page("views/resume.py").run()
+
+    assert _titles(app, "res") == ["QA Automation Engineer"]
+
+
+def test_the_public_copy_matches_a_resume_and_offers_no_saving(
+    with_catalog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _public(monkeypatch).switch_page("views/resume.py").run()
+
+    _upload(app)
+
+    assert _titles(app, "res")
+    assert not [b for b in app.button if b.key and b.key.startswith(("res_save", "save_"))]

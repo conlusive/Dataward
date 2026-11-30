@@ -14,10 +14,10 @@ on the "about the data" page.
 
 ## Pages
 
-Twelve pages in a sidebar under the pixel logo, with plain names and **no group headings**: a gap
-separates the groups (Головна / Вакансії, Вакансії для мене, Збережені вакансії / План навчання, Практика
-співбесід / Ринок праці, Навички у вакансіях, Зарплати / Стан системи, Про проєкт; the public site has
-seven of them). The sidebar is part of the layout and cannot be collapsed; **the menu scrolls on its own
+Thirteen pages in a sidebar under the pixel logo, with plain names and **no group headings**: a gap
+separates the groups (Головна / Вакансії, Підбір за резюме, Вакансії для мене, Збережені вакансії / План
+навчання, Практика співбесід / Ринок праці, Навички у вакансіях, Зарплати / Стан системи, Про проєкт; the
+public site has eight of them). The sidebar is part of the layout and cannot be collapsed; **the menu scrolls on its own
 and the avatar stays pinned below it**, so no page is out of reach on a short window. **You are the
 avatar at its foot** (the frog in a frame, a name, a level bar): the whole card opens the profile, so
 there is no "Мій профіль" in the menu (the page exists; its menu link is hidden). The open page is a
@@ -27,7 +27,8 @@ topic into views. Filters live on the page, in a bar above the list, never in th
 | Page | Tabs | Shows | Reads |
 |---|---|---|---|
 | Головна | - | a header with a typed line; four bracketed figures; **Сьогодні**: up to three things to do now (coloured by where they lead) and two rings, the daily goal and readiness; **Ринок зараз**: the breakdown panel (thin stacked bars per day) beside a ring of the market that you switch between source, level and direction; the four biggest **directions** as tiles with a button that opens their vacancies; the top-10 skills and what changed; the three freshest vacancies (with a catalog); **Конвеєр даних**: the health chip, the last runs as squares, when the data was exported, DQ checks passed, SLOs kept, rows in silver | `fct_market_daily`, `fct_skill_demand_monthly`, `dim_skill`, `status.json`, `last_update.json`, the catalog |
-| Каталог | Вакансії / Що вимагають / Компанії | **the vacancies themselves**: a filter bar (search, direction, skills, level and source as pills, and a "Ще фільтри" popover with all/any skills, only open, only with a salary, minimum salary, remote, when it appeared; the popover title counts what is changed), four tiles describing the selection, a **list with the vacancy already open beside it** (rows on the left, 15 a page with a pager, each row two lines: title, then company, level, salary and fit; the first vacancy is open at once and a click on a row opens another; no table to click into), the open vacancy's card with the market comparison and a save button, "save the whole page" (all skills, required ones marked, dates, both links when it is on both sites), what the selection asks for, which companies hire, a CSV download | `fct_vacancy_catalog` (local only) |
+| Каталог | Вакансії / Що вимагають / Компанії | **the vacancies themselves**: a filter bar (search, direction, skills, level and source as pills, and a "Ще фільтри" popover with city, years of experience, all/any skills, only open, only with a salary, remote, minimum salary, when it appeared; the popover title counts what is changed), the set filters as chips that a click removes, four tiles describing the selection, a **list with the vacancy already open beside it** (rows on the left, 15 a page with a pager, each row two lines: title, then company, level, salary and fit; the first vacancy is open at once and a click on a row opens another; no table to click into), the open vacancy's card with the market comparison and a save button, "save the whole page" (all skills, required ones marked, dates, both links when it is on both sites), what the selection asks for, which companies hire, a CSV download (see "Search, order and the resume") | `fct_vacancy_catalog` |
+| Підбір за резюме | - | upload a resume (PDF, DOCX or TXT): the skills found in it (editable), filters for direction, level, remote and how good the fit must be, how many vacancies fit and fit partly, the skills most often missing, and the vacancy list ordered by match with the open card | the catalog, the uploaded file |
 | Для мене | - | the open vacancies that suit your target, ranked by how well your skills cover them (a required skill counts twice), with what you have and what is missing, a readiness figure, a minimum-match slider and a card with a save button | the catalog, the profile |
 | Збережені | - | saved vacancies by stage (збережено, відгукнувся, співбесіда, оффер, відмова) with a note, edited in a table | the profile |
 | Профіль (the avatar) | - | **your frog**, its level and experience, the streak, a 20-week **activity grid**, what to do next, achievements, and the settings: skills you know and learn, a target (direction, level, minimum salary, remote), a daily goal | the profile file, `dim_skill`, `fct_market_daily` |
@@ -56,6 +57,47 @@ public site reads. An export from before the catalog was built says so on the pa
 A vacancy that is gone from the source is marked closed and is hidden by the default "only open"
 filter; closed ones stay in the catalog (the market history needs them) with the same fields.
 
+## Search, order and the resume
+
+**Search** (`dashboard_search.py`). Every word of the query must be found in the title, the skills, the
+company or the rest of the vacancy (direction, place, level), and they count in that order. A word matches
+from the start of a word; short words and `c++`/`c#` only as a whole, so "java" does not find
+"javascript". Common synonyms and Ukrainian or Russian spellings of a term find the same vacancies,
+"front-end", "front end" and "frontend" are one word (the same for back end, full stack, dev ops and
+e-commerce), and `-word` leaves vacancies out. Only when nothing is found, a typo or a word typed in the wrong keyboard
+layout is corrected, and the page says what it searched for. A query is read up to 100 characters and 10
+words, because every word is looked for in every row of a public page. An empty result offers to drop the one
+filter or word that stands in the way, with the number of vacancies that would come back.
+
+**Places.** The city filter counts a city abroad under its country too ("Варшава (Польща)" is also found
+under Польща), and a country marked "(remote)" under that country.
+
+**Order.** Open vacancies always come before closed ones. A search is ordered by relevance, the resume page
+by match, anything else newest first; an order picked by hand is kept while it applies. The others: salary
+up or down, number of skills, title or company in the order of the Ukrainian alphabet. Vacancies without the
+value go last.
+
+**The resume** (`dashboard_resume.py`) works on the public site too and needs no account. The skills are
+found by the same dictionary the pipeline reads vacancies with; no external service sees the file. The file
+is read in memory and removed from the server's upload store right after (Streamlit may spool a larger one
+to a temporary file while it receives it, and closes it at once); only the names of the skills stay, in the
+session of that browser tab. Limits, because anybody can upload: 5 MB (also `server.maxUploadSize`), 15
+pages, 60 000 characters of text, a cap on what a DOCX or a PDF stream may unpack to, 6 seconds to read a
+PDF, 2 files read at a time, 5 a minute for one tab and 60 a minute for the whole site. The content must be
+what the extension says (TXT may be UTF-8, UTF-16 with its mark, or cp1251); a locked PDF and a scan without text get a message instead. A log records the type
+of a parser error, never the text.
+
+What these limits do not cover: the tab limit counts sessions, so a script that opens new ones is stopped
+only by the site-wide number, and Streamlit's own upload route keeps any number of files of up to 5 MB per
+session. Closing either needs a limit in front of the app (a proxy), which the current hosting does not have.
+
+**The verdict.** The match is the share of the vacancy's skills found in the resume, a required skill
+counting twice. "Підходить" from 60 %, "підходить частково" from 35 %, otherwise "підходить слабко", as is
+every vacancy that shares fewer than 2 skills. The order by match also holds back vacancies that name only
+a skill or two and those that share fewer than 3, so 100 % of one skill does not stand above 6 of 8. The
+row shows both ("збіг 75% (6 з 8)") and the card shows what the resume has and what it lacks. While a
+resume is loaded, the vacancy list of the catalog shows the match as well and offers to forget it.
+
 ## The profile, the frog and learning
 
 The profile is one small JSON file on this machine, `data/profile/profile.json` (git-ignored; set
@@ -67,7 +109,9 @@ dashboard container mount a folder to keep it: `-v "$PWD/data/profile:/app/data/
 
 - **Match**: a vacancy's skills that you know, weighted (a required skill counts twice), as a percentage.
   Vacancies come from the catalog, narrowed by your target; a minimum salary hides only vacancies that state
-  a lower one (most state none). **Readiness** is the median match of your 20 best vacancies.
+  a lower one (most state none). The order and the verdict are those of "Search, order and the resume"; an
+  uploaded resume, when there is one, takes the place of the profile's skills in the vacancy lists.
+  **Readiness** is the median of your 20 highest matches.
 - **Learning plan**: for the vacancies that fit your target, which skills you lack. "Відкриває" counts the
   vacancies where a skill is the only required one still missing, so learning it completes the vacancy.
 - **Learning resources** (`learning_resources.yaml`): about 45 skills with official docs first, then
@@ -95,7 +139,7 @@ Shortcuts exist but are not printed on the pages: `?` lists them, `Ctrl K` (`⌘
 
 | Keys | Does |
 |---|---|
-| `g` then a letter | go to a page: `h` Головна, `c` Каталог, `f` Для мене, `b` Збережені, `u` Профіль, `l` Навчання, `p` Практика, `m` Ринок, `s` Навички, `w` Зарплати, `d` Стан системи |
+| `g` then a letter | go to a page: `h` Головна, `c` Каталог, `r` Підбір за резюме, `f` Для мене, `b` Збережені, `u` Профіль, `l` Навчання, `p` Практика, `m` Ринок, `s` Навички, `w` Зарплати, `d` Стан системи |
 | `/` | focus the search field of the page |
 | `Ctrl K` | the palette: type a part of a page name, arrows and Enter |
 | `Space`, `1` `2` `3` | trainer: reveal the answer, then "Знаю", "Частково", "Не знаю" |
@@ -222,6 +266,8 @@ after the very first update to this version.
 - `src/jobmarket/dashboard_theme.py`: colour tokens, the stylesheet and small HTML pieces (header, status
   chip, section label, skill tags, fact list); text is escaped. No Streamlit import either.
 - `src/jobmarket/dashboard_logo.py`: the pixel logo, the sidebar icon and the favicon.
+- `src/jobmarket/dashboard_search.py` and `dashboard_resume.py`: the search over the catalog, and reading
+  the skills out of an uploaded file. No Streamlit either.
 - `src/jobmarket/dashboard_profile.py`, `dashboard_interview.py`, `dashboard_resources.py`,
   `dashboard_progress.py` and `dashboard_mascot.py`: the profile file and matching, the question bank and
   its schedule, the learning resources, experience and levels, and the frog. No Streamlit, so they are
@@ -236,8 +282,8 @@ after the very first update to this version.
 - `REQUIRED` in `dashboard_data.py` lists the columns each table must have; a test keeps it inside the
   dbt contracts, so the producer cannot rename a column the dashboard reads without a failing test.
 
-The dependencies (Streamlit, pandas) are the optional `dashboard` group, so the pipeline image does not
-carry them. `Dockerfile.dashboard` installs only that group, without dbt or dev tools, and copies
+The dependencies (Streamlit, which brings pandas, and pypdf for the text of a PDF resume) are the optional
+`dashboard` group, so the pipeline image does not carry them. `Dockerfile.dashboard` installs only that group, without dbt or dev tools, and copies
 `.streamlit/` (the theme).
 
 ## Looking at it with real data
@@ -259,7 +305,8 @@ The first time Streamlit runs on a machine it asks for an email; press Enter (or
 `tests/test_dashboard_data.py` checks the functions on a small made-up export whose answers are worked
 out by hand. `tests/test_dashboard_app.py` runs every page headlessly (Streamlit's `AppTest`, through the
 entry point so that the page links work) and checks the numbers shown, the filters, search, the empty
-states and a missing data directory. `tests/test_dashboard_charts.py` checks the chart specs (a colour per
+states and a missing data directory. `tests/test_dashboard_search.py` checks what a query finds and in
+what order, `tests/test_dashboard_resume.py` the reading of each file type and every limit. `tests/test_dashboard_charts.py` checks the chart specs (a colour per
 series, a bar thickness cap, square marks, tick density), `tests/test_dashboard_theme.py` the stylesheet,
 the escaping and the contrast of the colour tokens, and `tests/test_dashboard_logo.py` the pixel logo. They are skipped when Streamlit is not installed
 (`uv sync --group dashboard`); CI installs it. Every page and tab was also opened in a real browser on the
@@ -281,11 +328,12 @@ serverless platform such as Vercel). `render.yaml` is a Render Blueprint for the
   files. `DASHBOARD_DATA_URL` is the archive URL (Render passes its env vars to the build as well);
   unset, nothing is fetched, and `scripts/dashboard-start.sh` fetches only if the image has no data.
 - **The public copy shows the market and the vacancies, not a person.** On Render
-  (`DASHBOARD_PROFILE=session`) the menu is Головна, Вакансії (Каталог), Аналітика (Ринок, Навички,
-  Зарплати) and Стан системи. The pages about you (Профіль, Навчання, Практика, Для мене, Збережені), the
+  (`DASHBOARD_PROFILE=session`) the menu is Головна, Вакансії, Підбір за резюме, Ринок праці, Навички у
+  вакансіях, Зарплати, Стан системи and Про проєкт. The pages about you (Профіль, Навчання, Практика, Для мене, Збережені), the
   avatar, the undo bar and the "Сьогодні" block do not exist there: they are not hidden but not registered,
   so their URLs do not open, and the shortcuts and the palette do not offer them. The vacancy list is
-  there without a profile: no match with your skills and no save button. Run it on your own machine for
+  there without a profile: no save button, and no match until the visitor uploads a resume (which lives
+  only in that tab). Run it on your own machine for
   the whole product.
 - **Start time.** A cold start on the free plan (a tenth of a CPU) is mostly Python importing. The
   packages belong to root and the server runs as `app`, which cannot write `.pyc` files, so the image

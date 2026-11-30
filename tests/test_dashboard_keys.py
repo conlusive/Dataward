@@ -75,8 +75,8 @@ def test_the_public_copy_is_offered_no_key_that_leads_nowhere() -> None:
     titles = {p["title"] for p in public["pages"]}
 
     assert titles == {
-        "Головна", "Вакансії", "Ринок праці", "Навички у вакансіях", "Зарплати", "Стан системи",
-        "Про проєкт",
+        "Головна", "Вакансії", "Підбір за резюме", "Ринок праці", "Навички у вакансіях",
+        "Зарплати", "Стан системи", "Про проєкт",
     }  # fmt: skip
     assert not titles & keys.PERSONAL
     assert not {"Space", "1 · 2 · 3", "Z"} & {o["keys"] for o in public["other"]}

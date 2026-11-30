@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Added (a resume against the vacancies)
+- A new public page **Підбір за резюме** (`g r`): upload a PDF, DOCX or TXT, check the skills found in it
+  and see the open vacancies ordered by how well they fit, with what the resume has and lacks and the
+  skills most often missing. The skills are found by the project's own dictionary, no external service.
+  The file is not kept; only the skill names stay in that browser tab.
+- Limits on the upload: 5 MB (`server.maxUploadSize`, down from Streamlit's 200 MB), 15 pages, caps on
+  the text and on what a file may unpack to, 6 seconds for a PDF, 2 at a time, 5 a minute for one tab and
+  60 for the site.
+- New dependency of the `dashboard` group: `pypdf`, to read the text of a PDF.
+
+### Changed (search, order and the list of vacancies)
+- **Search** reads titles, skills, companies, directions and places, knows synonyms and Ukrainian
+  spellings, understands `-word`, corrects a typo or a wrong keyboard layout when nothing is found, and
+  tells "java" from "javascript". "Front-end", "front end" and "frontend" find the same vacancies (so do
+  the spellings of back end, full stack, dev ops, e-commerce, Node.js and React). An empty result says
+  which filter or word to drop, also when the query has a typo.
+- **Order**: by relevance for a search, by match with a resume or a profile; salary up and down by the
+  middle of the range, title and company in the order of the Ukrainian alphabet; open vacancies first.
+- **Filters**: city and years of experience; every set filter is a chip that a click removes. One spelling
+  per city, whichever site it came from; choosing a country also finds its cities.
+- **The match** counts as "підходить" from 60 % and "partly" from 35 % (were 70 % and 40 %), needs two
+  shared skills, shows "6 з 8", and one skill out of one no longer stands first.
+
+### Fixed
+- The CSV download of the vacancy list could carry a spreadsheet formula taken from a listing; such cells
+  are now written as text.
+- A figure cut from a description (an allowance, a budget, a yearly sum) is no longer taken for a monthly
+  salary the employer declared.
+
 ### Fixed (the run no longer goes red for what is not its fault)
 - Of the five failed runs in a week, three (2026-11-20) were the DOU survey listing answered with a 403 by
   the GitHub API (60 requests an hour for an anonymous caller on a shared address) and one (2026-11-21) a 403

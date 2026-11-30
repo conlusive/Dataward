@@ -80,7 +80,8 @@ event = st.dataframe(
 rows = event.selection.rows
 with st.container(border=True):
     if rows and rows[0] < len(shown):
-        ui.vacancy_card(shown.iloc[rows[0]], profile=profile)
+        by_profile = ui.Mine(frozenset(profile.known()), ui.OF_PROFILE)  # as the table ranks
+        ui.vacancy_card(shown.iloc[rows[0]], profile=profile, mine=by_profile)
     else:
         st.markdown(
             '<div class="dw-muted">▸ Клікніть рядок: побачите вакансію докладно, що вам '

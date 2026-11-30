@@ -489,3 +489,12 @@ def test_a_phone_gets_smaller_type_tighter_corners_and_gaps_in_one_closing_block
     )  # every size is in rem: one root size shrinks all
     assert "--r: 12px" in phone and "padding: 3rem 0.75rem 2.5rem" in phone
     assert css.rindex("@media (max-width: 640px)") > css.index(".dw-dir { min-height: 12rem")
+
+
+def test_the_fit_block_escapes_the_skills_and_counts_the_ones_over_the_limit() -> None:
+    have = [f"s{n}" for n in range(t.FIT_CHIPS + 2)]
+
+    html = t.fit_card(0.4, "Підходить", "резюме", "ok", have, ["<b>x</b>"])
+
+    assert "<b>40%</b>" in html and "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html
+    assert "+2" in html and f"s{t.FIT_CHIPS + 1}" not in html

@@ -23,6 +23,7 @@ jobmarket = "jobmarket.cli:main"
 
 [dependency-groups]
 dashboard = [
+    "pypdf>=7.2",
     "streamlit>=1.67.0",
 ]
 dev = [

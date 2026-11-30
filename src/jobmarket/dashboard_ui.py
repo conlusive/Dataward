@@ -4,6 +4,7 @@ import copy
 import os
 import re
 import time
+from dataclasses import dataclass
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -11,6 +12,9 @@ from typing import Any, Literal
 
 import pandas as pd
 import streamlit as st
+from streamlit.runtime.memory_uploaded_file_manager import MemoryUploadedFileManager
+from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
+from streamlit.runtime.uploaded_file_manager import UploadedFile
 
 from jobmarket import dashboard_data as dd
 from jobmarket import dashboard_icon as dic
@@ -144,6 +148,18 @@ def kpi(
         chart_data=history if history and len(history) > 1 else None,
         chart_type="line",
     )
+
+
+# the catalog's filters and their unset values; the app keeps them while another page is open
+CATALOG_FILTERS: dict[str, Any] = {
+    "cat_q": "", "cat_dirs": [], "cat_levels": [], "cat_sources": [], "cat_skills": [],
+    "cat_skill_mode": "усі", "cat_salary_only": False, "cat_min_salary": 0, "cat_remote": False,
+    "cat_open": True, "cat_since": "будь-коли", "cat_cities": [], "cat_experience": "будь-який",
+}  # fmt: skip
+
+
+# the filters of the resume page, kept the same way
+RESUME_FILTERS = ("res_dirs", "res_levels", "res_remote", "res_show")
 
 
 def keep(*keys: str) -> None:
@@ -446,10 +462,61 @@ def _has(value: Any) -> bool:
     return bool(pd.notna(value))
 
 
-def vacancy_card(row: Any, *, profile: pr.Profile | None = None) -> None:
+RESUME_SKILLS = "resume_skills"  # the skill names read from the visitor's resume, this tab only
+OF_RESUME, OF_PROFILE = "резюме", "профілем"  # "збіг із вашим …"
+FIT_TONES = {pr.FITS: "ok", pr.FITS_PARTLY: "warn", pr.FITS_WEAKLY: "neutral"}
+
+
+@dataclass(frozen=True)
+class Mine:
+    """The skills vacancies are compared with, and where they come from."""
+
+    skills: frozenset[str]
+    whose: str
+
+
+def matching(profile: pr.Profile | None) -> Mine | None:
+    """What to compare vacancies with: an uploaded resume first, else the profile's skills."""
+    resume = st.session_state.get(RESUME_SKILLS)
+    if resume:
+        return Mine(frozenset(resume), OF_RESUME)
+    known = profile.known() if profile is not None else set()
+    return Mine(frozenset(known), OF_PROFILE) if known else None
+
+
+def visitor() -> str:
+    """The open tab, to count what it asks of the server; empty outside a running app."""
+    context = get_script_run_ctx()
+    return context.session_id if context is not None else ""
+
+
+def forget_upload(file: UploadedFile) -> None:
+    """Drop an uploaded file from the server's memory now, not when the tab is closed."""
+    context = get_script_run_ctx()
+    if context is None:
+        return
+    manager = context.uploaded_file_mgr
+    if isinstance(manager, MemoryUploadedFileManager):  # the one every Streamlit server runs
+        manager.remove_file(context.session_id, file.file_id)
+
+
+def _fit(row: Any, mine: Mine) -> str:
+    score, have, missing = pr.match(
+        list(row["skills"]), list(row["skills_required"]), set(mine.skills)
+    )
+    if score is None:
+        return (
+            '<div class="dw-muted">Навичок в оголошенні не названо, тому збіг не порахувати.</div>'
+        )
+    words = pr.verdict(score, len(have))
+    return theme.fit_card(score, words.capitalize(), mine.whose, FIT_TONES[words], have, missing)
+
+
+def vacancy_card(row: Any, *, profile: pr.Profile | None = None, mine: Mine | None = None) -> None:
     """One vacancy in full: title, facts, skills (required ones marked) and the links out.
 
-    With a ``profile`` it also says how well the vacancy fits it and offers to save it.
+    It says how well the vacancy fits ``mine`` (by default the uploaded resume or the profile's
+    skills); with a ``profile`` it also offers to save the vacancy.
     """
     # a missing link arrives as NaN, which is truthy: test it explicitly
     other = str(row["url_other"]) if _has(row["url_other"]) and row["url_other"] else ""
@@ -468,6 +535,9 @@ def vacancy_card(row: Any, *, profile: pr.Profile | None = None) -> None:
         ("Джерело", str(row["source"]) + (" + ще одне оголошення" if other else "")),
     ]  # fmt: skip
     st.markdown(f'<div class="dw-lead">{escape(str(row["title"]))}</div>', unsafe_allow_html=True)
+    mine = mine or matching(profile)
+    if mine is not None:
+        st.markdown(_fit(row, mine), unsafe_allow_html=True)
     st.markdown(theme.facts(rows), unsafe_allow_html=True)
     if len(row["skills"]):
         st.markdown(
@@ -480,15 +550,6 @@ def vacancy_card(row: Any, *, profile: pr.Profile | None = None) -> None:
         st.link_button("Те саме оголошення на іншому сайті ↗", other)
     if profile is None:
         return
-    mine = profile.known()
-    if mine and len(row["skills"]):
-        score, _, missing = pr.match(list(row["skills"]), list(row["skills_required"]), mine)
-        lacking = ", ".join(missing[:5]) + (f" +{len(missing) - 5}" if len(missing) > 5 else "")
-        st.markdown(
-            f'<div class="dw-muted">Збіг із вашим профілем: <b>{(score or 0):.0%}</b>'
-            + (f"; бракує: {escape(lacking)}" if missing else "; бракує: нічого") + "</div>",
-            unsafe_allow_html=True,
-        )  # fmt: skip
     saved = str(row["vacancy_id"]) in profile.saved
     st.button(
         "✓ У профілі" if saved else "★ Зберегти у профіль",
@@ -555,7 +616,7 @@ def _close(key: str) -> None:
     st.session_state.pop(f"{key}_shown", None)
 
 
-def _plain(text: object) -> str:
+def plain(text: object) -> str:
     """Text for a button label, which is markdown: a title with `*`, `_` or `$` stays as typed."""
     return re.sub(r"([\\`*_\[\]$~<>])", r"\\\1", str(text))
 
@@ -569,11 +630,18 @@ def _row_label(row: Any, score: float | None) -> str:
     level = "" if row["seniority"] == dd.NO_LEVEL else str(row["seniority"])
     company = str(row["company"]) if _has(row["company"]) else ""
     pay = dd.salary_label(row["salary_usd_min"], row["salary_usd_max"])
-    fit = f"збіг {score:.0%}" if score is not None else ""
-    who = " · ".join(_plain(x) for x in (company, level) if x)
+    fit = ""
+    if score is not None:  # how many of how many: 100% of one skill is not 100% of ten
+        fit = f"збіг {score:.0%} ({len(row['have'])} з {len(row['skills'])})"
+    who = " · ".join(plain(x) for x in (company, level) if x)
     # the pay sits in a code span: the theme colours it, and nothing in it needs escaping
     numbers = " · ".join(x for x in (f"`{pay}`" if pay else "", f"*{fit}*" if fit else "") if x)
-    return "\n".join(x for x in (f"**{_plain(row['title'])}**", who, numbers) if x)
+    return "\n".join(x for x in (f"**{plain(row['title'])}**", who, numbers) if x)
+
+
+def _remember_order(key: str) -> None:
+    """The sort was picked by hand: keep it while it makes sense for the selection."""
+    st.session_state[f"_{key}_order"] = st.session_state[f"{key}_sort"]
 
 
 def vacancy_list(
@@ -583,23 +651,35 @@ def vacancy_list(
     profile: pr.Profile | None,
     catalog: pd.DataFrame,
     shares: dict[str, float],
+    order: str = dd.NEWEST,
 ) -> None:
     """Vacancies as a list with the chosen one already open beside it (no clicking into a table).
 
     Rows on the left, 15 to a page; the vacancy on the right with its facts, skills, links, the
     comparison with the market and a save button. The first one is open at once; a click on a row
-    opens another. It is a fragment, so a click redraws only the list and the card.
+    opens another. It is a fragment, so a click redraws only the list and the card. Until a sort
+    is picked by hand, a search is ordered by relevance and any other selection by ``order``.
     """
     if frame.empty:
         st.info("За цими умовами вакансій немає.")
         return
-    mine = profile.known() if profile is not None else set()
+    me = matching(profile)
+    mine = set(me.skills) if me else set()
+    if mine:
+        frame = pr.with_match(frame, mine)
+    options = dd.sort_options(frame)
 
     @st.fragment
     def view() -> None:
         with st.container(key=f"{key}_bar"):  # on a phone: the sort on one row, the pager below
             sorting, back, where, forward = st.columns([8, 1, 3, 1], vertical_alignment="bottom")
-            sort = sorting.selectbox("Сортування", list(dd.SORTS), key=f"{key}_sort")
+            picked = st.session_state.get(f"_{key}_order")
+            automatic = dd.RELEVANCE if dd.RELEVANCE in options else order
+            wanted = picked if picked in options else automatic
+            st.session_state[f"{key}_sort"] = wanted if wanted in options else dd.NEWEST
+            sort = sorting.selectbox(
+                "Сортування", options, key=f"{key}_sort", on_change=_remember_order, args=(key,)
+            )
         ordered = dd.sort_catalog(frame, sort).reset_index(drop=True)
         signature = (sort, len(ordered), str(ordered.iloc[0]["vacancy_id"]))
         if st.session_state.get(f"{key}_sig") != signature:  # other filters or order: page one
@@ -631,13 +711,9 @@ def vacancy_list(
         listing, detail = st.columns([5, 6], gap="medium")
         with listing, st.container(key=f"{key}_rows"):
             for vacancy_id, (_, row) in zip(ids, shown.iterrows(), strict=True):
-                score = (
-                    pr.match(list(row["skills"]), list(row["skills_required"]), mine)[0]
-                    if mine
-                    else None
-                )
+                score = row["match"] if mine and _has(row["match"]) else None
                 st.button(
-                    _row_label(row, score if mine else None), key=f"{key}_row_{vacancy_id}",
+                    _row_label(row, score), key=f"{key}_row_{vacancy_id}",
                     type="primary" if vacancy_id == opened else "secondary",
                     on_click=_open, args=(key, vacancy_id), width="stretch",
                 )  # fmt: skip
@@ -670,7 +746,7 @@ def vacancy_list(
                 on_click=_save_picked, args=(key,),
             )  # fmt: skip
         csv.download_button(
-            "Завантажити CSV (усе)", dd.catalog_table(ordered).to_csv(index=False).encode("utf-8"),
+            "Завантажити CSV (усе)", lambda: dd.catalog_csv(ordered),  # built on click
             file_name=f"dataward_{key}.csv", mime="text/csv", key=f"{key}_csv",
         )  # fmt: skip
 

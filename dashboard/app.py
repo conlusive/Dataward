@@ -23,13 +23,17 @@ st.logo(str(STATIC / "wordmark.svg"), size="large", icon_image=str(STATIC / "wor
 ui.setup()
 ui.keep_data_fresh()  # a hosted copy re-fetches the nightly export (no-op without a URL)
 
+ui.keep(*ui.CATALOG_FILTERS, *ui.RESUME_FILTERS)  # another page does not reset a search
 personal = not ui.public_demo()  # a profile and what is built on it are for the owner only
 
 # The menu has no group headings: a group is a gap, and a heading made only of invisible characters
 # (every key of a dict must differ) gives Streamlit something to draw as that gap.
 sections = {
     "": [st.Page("views/home.py", title="Головна", icon=":material/home:", default=True)],
-    "\u200b": [st.Page("views/catalog.py", title="Вакансії", icon=":material/list_alt:")],
+    "\u200b": [
+        st.Page("views/catalog.py", title="Вакансії", icon=":material/list_alt:"),
+        st.Page("views/resume.py", title="Підбір за резюме", icon=":material/upload_file:"),
+    ],
 }
 if personal:
     sections["\u200b"] += [

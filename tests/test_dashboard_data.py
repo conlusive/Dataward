@@ -502,13 +502,51 @@ def test_with_no_filter_set_every_vacancy_passes(vacancies: pd.DataFrame) -> Non
     assert len(dd.filter_catalog(vacancies)) == 6
 
 
-def test_the_search_needs_every_word_in_the_title_or_the_company_in_any_case(
+def test_the_search_needs_every_word_in_any_case_and_scores_what_it_finds(
     vacancies: pd.DataFrame,
 ) -> None:
-    assert _ids(dd.filter_catalog(vacancies, query="PYTHON")) == ["v1", "v2"]  # not v6's skill
+    assert _ids(dd.filter_catalog(vacancies, query="PYTHON")) == ["v1", "v2", "v6"]  # v6: a skill
     assert _ids(dd.filter_catalog(vacancies, query="acme")) == ["v1", "v3"]  # by company
-    assert _ids(dd.filter_catalog(vacancies, query="python senior")) == ["v1"]
+    assert _ids(dd.filter_catalog(vacancies, query="python senior")) == ["v1", "v6"]  # in any field
     assert dd.filter_catalog(vacancies, query="python  nothing").empty
+    scored = dd.filter_catalog(vacancies, query="python").set_index("vacancy_id")["relevance"]
+    assert scored["v1"] > scored["v6"]  # the title counts for more than a skill
+    assert "relevance" not in dd.filter_catalog(vacancies, query="  ").columns
+
+
+def test_a_city_filter_reads_both_spellings_and_any_of_a_list(vacancies: pd.DataFrame) -> None:
+    moved = vacancies.assign(locations=["Kyiv, Львів", "Київ", "", "Lviv", "", ""])
+
+    assert _ids(dd.filter_catalog(moved, cities=["Київ"])) == ["v1", "v2"]
+    assert _ids(dd.filter_catalog(moved, cities=["Львів"])) == ["v1", "v4"]
+    assert dd.city_options(moved) == ["Київ", "Львів"]
+    assert dd.cities_of("Kyiv, Київ, , Remote") == ["Київ", "Remote"]
+
+
+def test_an_experience_limit_leaves_out_longer_and_unnamed_requirements(
+    vacancies: pd.DataFrame,
+) -> None:
+    asked = vacancies.assign(experience_years=[1.0, 2.0, 3.0, 5.0, None, 0.5])
+
+    assert _ids(dd.filter_catalog(asked, max_experience=2)) == ["v1", "v2", "v6"]
+
+
+def test_the_catalog_is_read_with_plain_titles_and_one_spelling_for_a_city(
+    tmp_path: Path,
+) -> None:
+    write_catalog(tmp_path)
+    path = tmp_path / dd.CATALOG_FILE
+    frame = pd.read_parquet(path)
+    frame.loc[0, "title"] = "𝗦𝗲𝗻𝗶𝗼𝗿   Python Developer"
+    frame.loc[0, "locations"] = "Kyiv, Київ"
+    frame.to_parquet(path, index=False)
+
+    catalog = dd.read_catalog(tmp_path)
+
+    assert catalog is not None
+    first = catalog.iloc[0]
+
+    assert (first["title"], first["locations"]) == ("Senior Python Developer", "Київ")
 
 
 def test_category_level_and_source_filters(vacancies: pd.DataFrame) -> None:
@@ -549,16 +587,58 @@ def test_filters_combine(vacancies: pd.DataFrame) -> None:
 @pytest.mark.parametrize(
     ("how", "expected"),
     [
-        ("Нові спочатку", ["v6", "v1", "v4", "v2", "v3", "v5"]),
-        ("Зарплата: від більшої", ["v6", "v1", "v2", "v4", "v5", "v3"]),  # no salary last, by title
-        ("Більше навичок", ["v1", "v6", "v2", "v3", "v4", "v5"]),
-        ("Назва А–Я", ["v6", "v4", "v2", "v5", "v3", "v1"]),
+        # the closed v4 comes after every open vacancy, whatever the order
+        ("Нові спочатку", ["v6", "v1", "v2", "v3", "v5", "v4"]),
+        ("Зарплата: від більшої", ["v6", "v1", "v2", "v3", "v5", "v4"]),  # no salary: newest first
+        ("Зарплата: від меншої", ["v2", "v1", "v6", "v3", "v5", "v4"]),
+        ("Більше навичок", ["v1", "v6", "v2", "v3", "v5", "v4"]),
+        ("Назва А–Я", ["v6", "v2", "v5", "v3", "v1", "v4"]),
     ],
 )
 def test_the_catalog_sorts_in_each_order(
     vacancies: pd.DataFrame, how: str, expected: list[str]
 ) -> None:
     assert dd.sort_catalog(vacancies, how)["vacancy_id"].tolist() == expected
+
+
+def test_of_two_listed_on_one_day_the_one_with_a_salary_comes_first(
+    vacancies: pd.DataFrame,
+) -> None:
+    same = vacancies.assign(first_listed_on=date(2026, 11, 1))
+
+    order = dd.sort_catalog(same, dd.NEWEST)["vacancy_id"].tolist()
+
+    assert order[:3] == ["v1", "v6", "v2"]  # with a salary, then the more skills
+
+
+def test_names_follow_the_ukrainian_alphabet_whatever_the_case_and_quotes(
+    vacancies: pd.DataFrame,
+) -> None:
+    named = vacancies.assign(
+        title=["яблуко", "«Інженер»", "Їжак", "Zeta", "Ґава", "Гуру"], is_open=True
+    )
+
+    titles = dd.sort_catalog(named, "Назва А–Я")["title"].tolist()
+
+    assert titles == ["Zeta", "Гуру", "Ґава", "«Інженер»", "Їжак", "яблуко"]
+
+
+def test_a_vacancy_without_a_company_is_last_by_company(vacancies: pd.DataFrame) -> None:
+    named = vacancies.assign(company=["", "Beta", "acme", "Delta", "Gamma", "Омега"], is_open=True)
+
+    order = dd.sort_catalog(named, "Компанія А–Я")["company"].tolist()
+
+    assert order == ["acme", "Beta", "Delta", "Gamma", "Омега", ""]
+
+
+def test_relevance_and_match_are_offered_only_to_a_selection_that_has_them(
+    vacancies: pd.DataFrame,
+) -> None:
+    searched = dd.filter_catalog(vacancies, query="python")
+
+    assert dd.sort_options(vacancies)[0] == dd.NEWEST
+    assert dd.sort_options(searched)[0] == dd.RELEVANCE
+    assert dd.sort_catalog(searched, dd.RELEVANCE)["vacancy_id"].tolist() == ["v1", "v2", "v6"]
 
 
 def test_a_salary_reads_as_a_range_a_lower_bound_an_upper_bound_or_nothing() -> None:
@@ -607,7 +687,29 @@ def test_the_table_shows_readable_columns_with_the_salary_as_text_and_the_link_l
     first = table.iloc[0]  # v6, the newest
     assert first["Назва"] == "DevOps Engineer" and first["Зарплата"] == f"5{NBSP}000–7{NBSP}000 $"
     assert first["Де"] == "віддалено" and first["Посилання"] == "https://example.com/v6"
-    assert table.iloc[-1]["Рівень"] == "—"  # v5 names no level
+    unnamed = table[table["Посилання"] == "https://example.com/v5"].iloc[0]
+    assert unnamed["Рівень"] == "—"  # v5 names no level
+
+
+@pytest.mark.parametrize("start", ["=", "+", "-", "@"])
+def test_the_downloaded_file_never_starts_a_spreadsheet_formula(start: str) -> None:
+    frame = catalog().head(1).assign(seniority="x", salary_top=None)
+    frame["title"] = f"{start}HYPERLINK(1)"
+
+    text = dd.catalog_csv(frame).decode("utf-8-sig")
+
+    assert f"\n'{start}HYPERLINK(1)," in text
+
+
+def test_the_downloaded_file_opens_in_excel_and_leads_with_the_match(
+    vacancies: pd.DataFrame,
+) -> None:
+    data = dd.catalog_csv(vacancies.assign(match=0.4))
+
+    assert data.startswith(b"\xef\xbb\xbf")  # the mark by which Excel reads UTF-8
+    lines = data.decode("utf-8-sig").splitlines()
+    assert lines[0].startswith("Збіг, %,") or lines[0].startswith('"Збіг, %",')
+    assert lines[1].startswith("40,")
 
 
 def test_where_says_the_city_and_whether_it_is_remote() -> None:
@@ -811,3 +913,21 @@ def test_the_age_of_the_export_in_words_and_a_clock_that_is_a_little_behind() ->
         "щойно", "12 хв тому", "59 хв тому", "1 год тому", "5 год тому", "47 год тому",
         "2 дн тому", "5 дн тому",
     ]  # fmt: skip
+
+
+def test_a_city_abroad_counts_for_its_country_too(vacancies: pd.DataFrame) -> None:
+    moved = vacancies.assign(
+        locations=["Варшава (Польща)", "Польща, Варшава (Польща)", "Київ", "", "", ""]
+    )
+
+    assert _ids(dd.filter_catalog(moved, cities=["Польща"])) == ["v1", "v2"]
+    assert _ids(dd.filter_catalog(moved, cities=["Варшава (Польща)"])) == ["v1", "v2"]
+    counts = dd.city_counts(moved)
+    assert (counts["Польща"], counts["Варшава (Польща)"]) == (2, 2)
+
+
+def test_a_remote_country_is_filtered_as_the_country(vacancies: pd.DataFrame) -> None:
+    moved = vacancies.assign(locations=["Poland (remote)", "Польща", "Київ", "", "", ""])
+
+    assert _ids(dd.filter_catalog(moved, cities=["Польща"])) == ["v1", "v2"]
+    assert dd.city_options(moved) == ["Польща", "Київ"]

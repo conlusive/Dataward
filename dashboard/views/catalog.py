@@ -1,9 +1,13 @@
+from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 
+import pandas as pd
 import streamlit as st
 
 from jobmarket import dashboard_charts as charts
 from jobmarket import dashboard_data as dd
+from jobmarket import dashboard_search as search
 from jobmarket import dashboard_theme as theme
 from jobmarket import dashboard_ui as ui
 
@@ -18,27 +22,56 @@ if catalog is None:
     st.stop()
 
 SINCE = {"будь-коли": 0, "за 1 день": 1, "за 3 дні": 3, "за 7 днів": 7, "за 30 днів": 30}
-DEFAULTS: dict[str, object] = {
-    "cat_q": "", "cat_dirs": [], "cat_levels": [], "cat_sources": [], "cat_skills": [],
-    "cat_skill_mode": "усі", "cat_salary_only": False, "cat_min_salary": 0, "cat_remote": False,
-    "cat_open": True, "cat_since": "будь-коли",
-}  # fmt: skip
-for key, value in DEFAULTS.items():
-    st.session_state.setdefault(key, list(value) if isinstance(value, list) else value)
+EXPERIENCE = {"будь-який": None, "до 1 року": 1, "до 2 років": 2, "до 3 років": 3,
+              "до 5 років": 5}  # fmt: skip
+DEFAULTS = ui.CATALOG_FILTERS
+SUGGESTIONS = 4  # filters offered for removal when nothing is found
+SEARCH_HELP = (
+    "Кожне слово має бути в назві, навичках, компанії, напрямку чи місті. Достатньо початку "
+    "слова; «пайтон», «тестувальник», «js» теж зрозумілі. «-слово» прибирає вакансії з ним."
+)
 
 
-def reset_filters() -> None:
-    for name, default in DEFAULTS.items():
-        st.session_state[name] = list(default) if isinstance(default, list) else default
+def unset(name: str) -> Any:
+    value = DEFAULTS[name]
+    return list(value) if isinstance(value, list) else value
 
+
+for key in DEFAULTS:
+    st.session_state.setdefault(key, unset(key))
+
+
+def clear(*names: str) -> None:
+    """A button callback: put these filters back to their unset values."""
+    for name in names:
+        st.session_state[name] = unset(name)
+
+
+def switch_off_open() -> None:
+    st.session_state["cat_open"] = False  # unset for this one means "closed ones too"
+
+
+options = {
+    "cat_dirs": dd.catalog_options(catalog, "category"),
+    "cat_levels": dd.catalog_options(catalog, "seniority"),
+    "cat_sources": dd.catalog_options(catalog, "source"),
+    "cat_skills": dd.skill_options(catalog),
+    "cat_cities": dd.city_options(catalog),
+}
+top_salary = int(catalog["salary_top"].max()) if catalog["salary_top"].notna().any() else 0
+# the data is refreshed under an open tab: drop what the new catalog no longer offers
+for key, offered in options.items():
+    st.session_state[key] = [value for value in st.session_state[key] if value in offered]
+st.session_state["cat_min_salary"] = min(st.session_state["cat_min_salary"], top_salary)
 
 category_counts = catalog["category"].value_counts()
+city_counts = dd.city_counts(catalog)
 level_names = {dd.NO_LEVEL: "не вказано"}
 
 head = st.container()  # the header goes here once the number of results is known
 
 ADVANCED = ("cat_skill_mode", "cat_open", "cat_salary_only", "cat_min_salary", "cat_remote",
-            "cat_since")  # fmt: skip
+            "cat_since", "cat_cities", "cat_experience")  # fmt: skip
 changed = sum(st.session_state[k] != DEFAULTS[k] for k in ADVANCED)
 
 
@@ -49,22 +82,23 @@ def label(text: str) -> None:
 with st.container(key="cat_filters"):
     first, second, third, more_col = st.columns([4, 3, 3, 2])
     with first:
-        label("Пошук")
-        query = st.text_input(
-            "Назва або компанія", key="cat_q", placeholder="назва або компанія",
+        label(f"Пошук{theme.tip(SEARCH_HELP)}")
+        st.text_input(
+            "Пошук", key="cat_q", placeholder="посада, навичка, компанія, місто",
+            max_chars=search.MAX_QUERY,
             label_visibility="collapsed", icon=":material/search:",
         )  # fmt: skip
     with second:
         label("Напрямок")
-        directions = st.multiselect(
-            "Напрямок", dd.catalog_options(catalog, "category"), key="cat_dirs",
+        st.multiselect(
+            "Напрямок", options["cat_dirs"], key="cat_dirs",
             placeholder="Усі напрямки", label_visibility="collapsed",
             format_func=lambda name: f"{name} ({category_counts.get(name, 0)})",
         )  # fmt: skip
     with third:
         label("Навички")
-        skills = st.multiselect(
-            "Навички", dd.skill_options(catalog), key="cat_skills", placeholder="Будь-які навички",
+        st.multiselect(
+            "Навички", options["cat_skills"], key="cat_skills", placeholder="Будь-які навички",
             label_visibility="collapsed",
         )  # fmt: skip
     with more_col:
@@ -77,78 +111,147 @@ with st.container(key="cat_filters"):
     levels_col, sources_col, reset_col = st.columns([7, 3, 2])
     with levels_col:
         label("Рівень")
-        levels = st.pills(
-            "Рівень", dd.catalog_options(catalog, "seniority"), selection_mode="multi",
+        st.pills(
+            "Рівень", options["cat_levels"], selection_mode="multi",
             key="cat_levels", label_visibility="collapsed",
             format_func=lambda name: level_names.get(name, name),
         )  # fmt: skip
     with sources_col:
         label("Джерело")
-        sources = st.pills(
-            "Джерело", dd.catalog_options(catalog, "source"), selection_mode="multi",
+        st.pills(
+            "Джерело", options["cat_sources"], selection_mode="multi",
             key="cat_sources", label_visibility="collapsed",
         )  # fmt: skip
     with reset_col:
         label("&nbsp;")
-        st.button("Скинути", on_click=reset_filters, icon=":material/restart_alt:", width="stretch")
+        st.button(
+            "Скинути", on_click=clear, args=tuple(DEFAULTS), icon=":material/restart_alt:",
+            width="stretch",
+        )  # fmt: skip
     with popover:
-        mode = st.radio(
-            "Потрібні навички", ["усі", "будь-яка"], key="cat_skill_mode", horizontal=True
-        )
-        only_open = st.toggle("Лише відкриті", key="cat_open")
-        with_salary = st.toggle("Лише з вилкою", key="cat_salary_only")
-        remote_only = st.toggle("Лише віддалено", key="cat_remote")
-        top_salary = int(catalog["salary_top"].max()) if catalog["salary_top"].notna().any() else 0
-        min_salary = (
+        st.multiselect(
+            "Місто", options["cat_cities"], key="cat_cities", placeholder="Будь-яке",
+            format_func=lambda name: f"{name} ({city_counts.get(name, 0)})",
+        )  # fmt: skip
+        st.selectbox(
+            "Досвід, якого просять", list(EXPERIENCE), key="cat_experience",
+            help="Коли обрано межу, вакансії без названого досвіду не показуються.",
+        )  # fmt: skip
+        st.radio("Потрібні навички", ["усі", "будь-яка"], key="cat_skill_mode", horizontal=True)
+        st.toggle("Лише відкриті", key="cat_open")
+        st.toggle("Лише з вилкою", key="cat_salary_only")
+        st.toggle("Лише віддалено", key="cat_remote")
+        if top_salary > 0:
             st.slider("Зарплата від, USD/міс", 0, top_salary, step=100, key="cat_min_salary")
-            if top_salary > 0
-            else 0
-        )
-        since = st.selectbox("З'явилась", list(SINCE), key="cat_since")
+        st.selectbox("З'явилась", list(SINCE), key="cat_since")
 
 latest = catalog["first_listed_on"].max()
-result = dd.filter_catalog(
-    catalog,
-    query=query,
-    categories=directions,
-    levels=levels,
-    sources=sources,
-    skills=skills,
-    all_skills=mode == "усі",
-    only_open=only_open,
-    with_salary=with_salary,
-    min_salary=min_salary,
-    remote_only=remote_only,
-    listed_since=latest - timedelta(days=SINCE[since] - 1) if SINCE[since] else None,
-)
 
-chosen = [
-    ("Пошук", query.strip()) if query.strip() else None,
-    ("Напрямок", dd.short_list(directions)) if directions else None,
-    ("Рівень", dd.short_list([level_names.get(x, x) for x in levels])) if levels else None,
-    ("Навички", f"{dd.short_list(skills, 3)} ({mode})") if skills else None,
-    ("Статус", "відкриті") if only_open else None,
-    ("Зарплата", f"від {min_salary} $") if min_salary else None,
-    ("Зарплата", "є вилка") if with_salary and not min_salary else None,
-    ("Формат", "віддалено") if remote_only else None,
-    ("З'явилась", since) if SINCE[since] else None,
-    ("Джерело", dd.short_list(sources)) if sources else None,
-]
-active = [pair for pair in chosen if pair]
+
+def select(values: dict[str, Any]) -> pd.DataFrame:
+    """The vacancies that pass the filters as ``values`` (the keys of ``DEFAULTS``) set them."""
+    days = SINCE[values["cat_since"]]
+    return dd.filter_catalog(
+        catalog,
+        query=values["cat_q"],
+        categories=values["cat_dirs"],
+        levels=values["cat_levels"],
+        sources=values["cat_sources"],
+        skills=values["cat_skills"],
+        all_skills=values["cat_skill_mode"] == "усі",
+        only_open=values["cat_open"],
+        with_salary=values["cat_salary_only"],
+        min_salary=values["cat_min_salary"],
+        remote_only=values["cat_remote"],
+        listed_since=latest - timedelta(days=days - 1) if days else None,
+        cities=values["cat_cities"],
+        max_experience=EXPERIENCE[values["cat_experience"]],
+    )
+
+
+now: dict[str, Any] = {name: st.session_state[name] for name in DEFAULTS}
+query = now["cat_q"].strip()
+result = select(now)
+corrections: list[tuple[str, str]] = []
+better = query
+if result.empty and query:  # nothing as typed: a typo or the wrong keyboard layout?
+    better, corrections = search.correct(catalog, query)
+    if corrections:
+        now["cat_q"] = better
+        result = select(now)
+        if result.empty:
+            corrections = []
+            now["cat_q"] = query
+
+levels, skills = now["cat_levels"], now["cat_skills"]
+# (what is filtered, how it is set, the callback that removes it and its arguments)
+chosen: list[tuple[bool, str, str, Callable[..., None], tuple[str, ...]]] = [
+    (bool(query), "Пошук", query, clear, ("cat_q",)),
+    (bool(now["cat_dirs"]), "Напрямок", dd.short_list(now["cat_dirs"]), clear, ("cat_dirs",)),
+    (bool(levels), "Рівень", dd.short_list([level_names.get(x, x) for x in levels]), clear,
+     ("cat_levels",)),
+    (bool(skills), "Навички", f"{dd.short_list(skills, 3)} ({now['cat_skill_mode']})", clear,
+     ("cat_skills", "cat_skill_mode")),
+    (bool(now["cat_cities"]), "Місто", dd.short_list(now["cat_cities"], 3), clear,
+     ("cat_cities",)),
+    (EXPERIENCE[now["cat_experience"]] is not None, "Досвід", now["cat_experience"], clear,
+     ("cat_experience",)),
+    (now["cat_open"], "Статус", "відкриті", switch_off_open, ()),
+    (bool(now["cat_min_salary"]), "Зарплата", f"від {now['cat_min_salary']} $", clear,
+     ("cat_min_salary",)),
+    (now["cat_salary_only"] and not now["cat_min_salary"], "Зарплата", "є вилка", clear,
+     ("cat_salary_only",)),
+    (now["cat_remote"], "Формат", "віддалено", clear, ("cat_remote",)),
+    (bool(SINCE[now["cat_since"]]), "З'явилась", now["cat_since"], clear, ("cat_since",)),
+    (bool(now["cat_sources"]), "Джерело", dd.short_list(now["cat_sources"]), clear,
+     ("cat_sources",)),
+]  # fmt: skip
+active = [item[1:] for item in chosen if item[0]]
 
 with head:
     ui.header(
         "Каталог вакансій",
-        "Шукайте за напрямком, рівнем, навичками й зарплатою. Клік по рядку відкриває вакансію.",
+        "Шукайте за посадою, навичкою, компанією чи містом і уточнюйте фільтрами. Клік по рядку "
+        "відкриває вакансію.",
         eyebrow="вакансії · каталог",
         domain="jobs",
     )
     ui.listing_note()
 
-ui.html(theme.active_filters(active))
+if active:
+    with st.container(horizontal=True, key="cat_active"):
+        for name, value, remove, args in active:
+            st.button(
+                f"{name}: {ui.plain(value)} ✕", key=f"cat_chip_{args[0] if args else 'cat_open'}",
+                on_click=remove, args=args, help="Прибрати цей фільтр",
+            )  # fmt: skip
+else:
+    ui.html(theme.active_filters([]))
+
+if corrections:
+    typed = ", ".join(f"«{old}»" for old, _ in corrections)
+    used = ", ".join(f"«{new}»" for _, new in corrections)
+    st.info(f"За {ui.plain(typed)} нічого немає, тому показано {ui.plain(used)}.")
 
 if result.empty:
     st.info("За цими фільтрами вакансій немає: послабте умови або натисніть «Скинути».")
+    looser = []
+    for name, value, remove, args in active:
+        without = dict(now)
+        if remove is switch_off_open:
+            without["cat_open"] = False
+        else:
+            without.update({key: unset(key) for key in args})
+        if without["cat_q"]:  # a typo must not hide what a looser filter would show
+            without["cat_q"] = better
+        found = len(select(without))
+        if found:
+            looser.append((found, name, value, remove, args))
+    for found, name, value, remove, args in sorted(looser, key=lambda x: -x[0])[:SUGGESTIONS]:
+        st.button(
+            f"Прибрати «{name}: {ui.plain(value)}» і побачити {dd.fmt_int(found)}",
+            key=f"cat_loosen_{args[0] if args else 'cat_open'}", on_click=remove, args=args,
+        )  # fmt: skip
     st.stop()
 
 paid = int(result["salary_top"].notna().sum())
@@ -181,6 +284,18 @@ st.write("")
 list_tab, skills_tab, companies_tab = st.tabs(["Вакансії", "Що вимагають", "Компанії"])
 
 with list_tab:
+    if st.session_state.get(ui.RESUME_SKILLS):
+        note, drop = st.columns([8, 3], vertical_alignment="center")
+        note.caption("Збіг у списку порахований із вашим резюме.")
+        drop.button(
+            "Не враховувати резюме", key="cat_forget_resume", width="stretch",
+            on_click=st.session_state.pop, args=(ui.RESUME_SKILLS, None),
+        )  # fmt: skip
+    else:
+        st.page_link(
+            "views/resume.py", label="Додайте резюме, щоб побачити збіг із кожною вакансією →",
+            icon=":material/upload_file:",
+        )  # fmt: skip
     demand, skill_table = ui.table("fct_skill_demand_monthly"), ui.table("dim_skill")
     shares = dd.skill_shares(demand, skill_table, month=dd.latest_month(demand))
     ui.vacancy_list(result, key="cat", profile=ui.owner_profile(), catalog=catalog, shares=shares)

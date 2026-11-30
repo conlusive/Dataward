@@ -29,6 +29,16 @@ STATUS_LABELS = {
 LEVELS = ("", "intern", "junior", "middle", "senior", "lead")
 MAX_NAME, MAX_NOTE, MAX_TEXT = 80, 2000, 300
 REQUIRED_WEIGHT = 2  # a required skill counts twice in a match
+FIT_PRIOR = 2.0  # the doubt added to every vacancy when sorting by match, in skill weights
+ENOUGH_SKILLS = 3  # shared skills from which a match counts in full when sorting
+# an advert names many skills in passing, so these shares are lower than they sound
+FITS_FROM, PARTLY_FROM = 0.6, 0.35  # the shares of a match that "fits" and "fits partly"
+MIN_SHARED = 2  # one shared skill says too little, however large its share
+FITS, FITS_PARTLY, FITS_WEAKLY = (
+    "підходить",
+    "підходить частково",
+    "підходить слабко",
+)
 ACTIVITY_DAYS = 400  # how far back the answer history is kept
 DEFAULT_GOAL = 5  # answers a day that count as "a good day"
 
@@ -265,6 +275,40 @@ def match(
     return sum(weight[n] for n in have) / sum(weight.values()), have, missing
 
 
+def verdict(score: float, matched: int) -> str:
+    """The match in words; one skill out of one is too little to call a vacancy suitable."""
+    if matched < MIN_SHARED or score < PARTLY_FROM:
+        return FITS_WEAKLY
+    return FITS if score >= FITS_FROM else FITS_PARTLY
+
+
+def with_match(frame: pd.DataFrame, mine: set[str]) -> pd.DataFrame:
+    """The vacancies with ``match``, ``have``, ``missing`` and ``fit_score``, in the same order.
+
+    ``fit_score`` is the match for sorting: it holds back vacancies that name only a skill or two
+    and those that share fewer than ``ENOUGH_SKILLS``, so five skills out of six, or even two out
+    of four, stand above one out of one.
+    """
+    pairs = list(zip(frame["skills"], frame["skills_required"], strict=True))
+    scored = [match(list(skills), list(required), mine) for skills, required in pairs]
+    weights = [
+        len(skills) + (REQUIRED_WEIGHT - 1) * len(set(skills) & set(required))
+        for skills, required in pairs
+    ]
+    fits = [
+        None
+        if score is None
+        else score * weight / (weight + FIT_PRIOR) * min(1.0, len(have) / ENOUGH_SKILLS)
+        for (score, have, _), weight in zip(scored, weights, strict=True)
+    ]
+    return frame.assign(
+        match=pd.Series([score for score, _, _ in scored], index=frame.index, dtype=float),
+        have=pd.Series([have for _, have, _ in scored], index=frame.index, dtype=object),
+        missing=pd.Series([missing for _, _, missing in scored], index=frame.index, dtype=object),
+        fit_score=pd.Series(fits, index=frame.index, dtype=float),
+    )
+
+
 def rank_vacancies(
     catalog: pd.DataFrame, profile: Profile, *, only_open: bool = True
 ) -> pd.DataFrame:
@@ -284,24 +328,17 @@ def rank_vacancies(
         keep &= catalog["remote"].fillna(False)
     if profile.min_salary:
         keep &= catalog["salary_top"].isna() | (catalog["salary_top"] >= profile.min_salary)
-    chosen = catalog[keep].copy()
-    mine = profile.known()
-    scored = [
-        match(list(s), list(r), mine)
-        for s, r in zip(chosen["skills"], chosen["skills_required"], strict=True)
-    ]
-    chosen["match"] = [score for score, _, _ in scored]
-    chosen["have"] = [have for _, have, _ in scored]
-    chosen["missing"] = [missing for _, _, missing in scored]
-    ranked = chosen.sort_values(
-        ["match", "first_listed_on", "title"], ascending=[False, False, True], na_position="last"
+    ranked = with_match(catalog[keep], profile.known()).sort_values(
+        ["fit_score", "match", "first_listed_on", "title"],
+        ascending=[False, False, False, True],
+        na_position="last",
     )
     return ranked.reset_index(drop=True)
 
 
 def readiness(ranked: pd.DataFrame, *, top: int = 20) -> float | None:
     """How ready the profile is for the target: the median match of its ``top`` best vacancies."""
-    scores = ranked["match"].dropna().head(top)
+    scores = ranked["match"].dropna().nlargest(top)
     return float(scores.median()) if len(scores) else None
 
 

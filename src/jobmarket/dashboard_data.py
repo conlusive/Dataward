@@ -7,13 +7,17 @@ a clear message instead of a stack trace; a test keeps `REQUIRED` inside the dbt
 
 import json
 import os
-from collections.abc import Sequence
+import re
+from collections import Counter
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import duckdb
 import pandas as pd
+
+from jobmarket import dashboard_search as search
 
 DEFAULT_DIR = Path("data/export")
 
@@ -574,12 +578,63 @@ def age_text(minutes: int) -> str:
 
 # ---- the vacancy catalog ---------------------------------------------------------------------
 NO_LEVEL = "unknown"  # what the pipeline stores for a vacancy that names no level
+# each order: the columns and their direction; open vacancies always come before closed ones
+RELEVANCE = "За релевантністю"
+BY_MATCH = "За збігом навичок"
+NEWEST = "Нові спочатку"
 SORTS = {
-    "Нові спочатку": (["first_listed_on", "title"], [False, True]),
-    "Зарплата: від більшої": (["salary_top", "title"], [False, True]),
-    "Більше навичок": (["n_skills", "title"], [False, True]),
-    "Назва А–Я": (["title"], [True]),
+    RELEVANCE: (["relevance", "first_listed_on", "has_salary"], [False, False, False]),
+    BY_MATCH: (["fit_score", "match", "first_listed_on"], [False, False, False]),
+    NEWEST: (["first_listed_on", "has_salary", "n_skills", "title_key"], [False] * 3 + [True]),
+    "Зарплата: від більшої": (
+        ["salary_mid", "salary_top", "first_listed_on", "title_key"],
+        [False, False, False, True],
+    ),
+    "Зарплата: від меншої": (
+        ["salary_mid", "salary_top", "first_listed_on", "title_key"],
+        [True, True, False, True],
+    ),
+    "Більше навичок": (["n_skills", "first_listed_on", "title_key"], [False, False, True]),
+    "Назва А–Я": (["title_key"], [True]),
+    "Компанія А–Я": (["company_key", "title_key"], [True, True]),
 }
+# the order of the Ukrainian alphabet, which the order of the code points is not
+_ALPHABET = "абвгґдеёєжзыиіїйклмнопрстуфхцчшщъьэюя"
+_COLLATE = str.maketrans({letter: chr(0xE000 + n) for n, letter in enumerate(_ALPHABET)})
+# one spelling for a place: the two sites write the same city in two languages
+PLACES = {
+    "Kyiv": "Київ", "Kiev": "Київ", "Lviv": "Львів", "Kharkiv": "Харків", "Odesa": "Одеса",
+    "Odessa": "Одеса", "Dnipro": "Дніпро", "Vinnytsia": "Вінниця",
+    "Ivano-Frankivsk": "Івано-Франківськ", "Ternopil": "Тернопіль", "Zaporizhzhia": "Запоріжжя",
+    "Chernivtsi": "Чернівці", "Uzhhorod": "Ужгород", "Lutsk": "Луцьк", "Rivne": "Рівне",
+    "Khmelnytskyi": "Хмельницький", "Cherkasy": "Черкаси", "Poltava": "Полтава", "Sumy": "Суми",
+    "Chernihiv": "Чернігів", "Zhytomyr": "Житомир", "Mykolaiv": "Миколаїв",
+    "Kropyvnytskyi": "Кропивницький", "Kremenchuk": "Кременчук", "Ukraine": "Україна",
+    "Poland": "Польща", "Cyprus": "Кіпр", "Romania": "Румунія", "Czechia": "Чехія",
+    "Bulgaria": "Болгарія", "Spain": "Іспанія", "Portugal": "Португалія", "Germany": "Німеччина",
+}  # fmt: skip
+
+
+_IN_COUNTRY = re.compile(r"\((?P<country>[^()]+)\)$")
+
+
+def cities_of(locations: str) -> list[str]:
+    """The places of a vacancy from their comma-separated text, one spelling each, no repeats."""
+    names = (part.strip() for part in locations.split(","))
+    return list(dict.fromkeys(PLACES.get(name, name) for name in names if name))
+
+
+def places_of(locations: str) -> list[str]:
+    """The places a vacancy counts for: "Poland (remote)" is Польща, a city abroad is also its
+    country ("Варшава (Польща)" is found under both)."""
+    found: list[str] = []
+    for name in cities_of(locations):
+        place = name.removesuffix(" (remote)")
+        found.append(PLACES.get(place, place))
+        country = _IN_COUNTRY.search(place)
+        if country:
+            found.append(country["country"])
+    return list(dict.fromkeys(found))
 
 
 def read_catalog(directory: Path) -> pd.DataFrame | None:
@@ -592,10 +647,11 @@ def read_catalog(directory: Path) -> pd.DataFrame | None:
     if missing:
         raise DataError(f"{CATALOG_FILE} lacks the columns {sorted(missing)}: update the export")
     frame = frame.copy()
+    frame["title"] = frame["title"].fillna("").map(search.clean_text)
     frame["seniority"] = frame["seniority"].fillna(NO_LEVEL)
-    frame["company"] = frame["company"].fillna("")
+    frame["company"] = frame["company"].fillna("").map(search.clean_text)
     frame["category"] = frame["category"].fillna("")
-    frame["locations"] = frame["locations"].fillna("")
+    frame["locations"] = frame["locations"].fillna("").map(lambda x: ", ".join(cities_of(x)))
     frame["skills"] = frame["skills"].map(lambda items: list(items) if items is not None else [])
     frame["skills_required"] = frame["skills_required"].map(
         lambda items: list(items) if items is not None else []
@@ -604,7 +660,7 @@ def read_catalog(directory: Path) -> pd.DataFrame | None:
     frame["salary_top"] = frame["salary_usd_max"].fillna(frame["salary_usd_min"])
     frame["salary_mid"] = frame[["salary_usd_min", "salary_usd_max"]].mean(axis=1)
     frame["n_skills"] = frame["skills"].map(len)
-    return frame
+    return search.index(frame)
 
 
 def filter_catalog(
@@ -621,17 +677,26 @@ def filter_catalog(
     min_salary: float = 0,
     remote_only: bool = False,
     listed_since: Any = None,
+    cities: list[str] | None = None,
+    max_experience: float | None = None,
 ) -> pd.DataFrame:
     """The vacancies that pass every filter that is set; an unset filter lets everything through.
 
-    ``query`` must be found in the title or the company (every word, any case). ``skills`` need
-    all of the chosen skills by default, or any of them with ``all_skills=False``.
-    ``min_salary`` is USD a month and is compared with the top of the vacancy's range.
+    ``query`` is the search (see ``dashboard_search``); with it the result also has a
+    ``relevance`` column. ``skills`` need all of the chosen skills by default, or any of them
+    with ``all_skills=False``. ``min_salary`` is USD a month and is compared with the top of the
+    vacancy's range. ``cities`` keeps a vacancy in any of them. ``max_experience`` keeps those
+    that ask for at most so many years (a vacancy that names none is left out).
     """
     keep = pd.Series(True, index=catalog.index)
-    for word in query.lower().split():
-        text = (catalog["title"].fillna("") + " " + catalog["company"]).str.lower()
-        keep &= text.str.contains(word, regex=False)
+    found = search.search(catalog, query) if query.strip() else None
+    if found is not None:
+        keep &= found.keep
+    if cities:
+        places = set(cities)
+        keep &= catalog["locations"].map(lambda text: bool(places & set(places_of(text))))
+    if max_experience is not None:
+        keep &= catalog["experience_years"].le(max_experience).fillna(False).astype(bool)
     for column, values in (
         ("category", categories), ("seniority", levels), ("source", sources),
     ):  # fmt: skip
@@ -653,13 +718,54 @@ def filter_catalog(
         keep &= catalog["remote"].fillna(False)
     if listed_since is not None:
         keep &= catalog["first_listed_on"] >= listed_since
-    return catalog[keep]
+    if found is None:
+        return catalog[keep]
+    return catalog[keep].assign(relevance=found.score[keep])
+
+
+def collation_key(text: str) -> str:
+    """A text ready to be ordered as a reader expects: any case, quotes and brackets ignored."""
+    folded = text.casefold()
+    start = next((n for n, char in enumerate(folded) if char.isalnum()), len(folded))
+    return folded[start:].translate(_COLLATE)
+
+
+def sort_options(frame: pd.DataFrame) -> list[str]:
+    """The orders this selection can be put in: by relevance or match only when it has them."""
+    needs = {RELEVANCE: "relevance", BY_MATCH: "match"}
+    return [name for name in SORTS if name not in needs or needs[name] in frame.columns]
 
 
 def sort_catalog(catalog: pd.DataFrame, how: str) -> pd.DataFrame:
-    """One of ``SORTS``; vacancies with no salary go last in the salary order."""
+    """One of ``SORTS``: open vacancies first, then by its columns, a missing value last."""
     columns, ascending = SORTS[how]
-    return catalog.sort_values(columns, ascending=ascending, na_position="last", kind="stable")
+    helpers: dict[str, Callable[[], pd.Series]] = {
+        "title_key": lambda: catalog["title"].map(collation_key),
+        # a vacancy without a company goes after every named one
+        "company_key": lambda: catalog["company"].map(
+            lambda name: collation_key(name) or chr(0x10FFFF)
+        ),
+        "has_salary": lambda: catalog["salary_top"].notna(),
+    }
+    keys = catalog.assign(**{name: make() for name, make in helpers.items() if name in columns})
+    order = keys.sort_values(
+        ["is_open", *columns], ascending=[False, *ascending], na_position="last", kind="stable"
+    ).index
+    return catalog.loc[order]
+
+
+def city_counts(catalog: pd.DataFrame) -> Counter[str]:
+    """How many vacancies name each place."""
+    counts: Counter[str] = Counter()
+    for text in catalog["locations"]:
+        counts.update(places_of(text))
+    return counts
+
+
+def city_options(catalog: pd.DataFrame) -> list[str]:
+    """Every place named, the most frequent first."""
+    counts = city_counts(catalog)
+    return [name for name, _ in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
 
 
 def salary_label(low: float | None, high: float | None) -> str:
@@ -745,6 +851,28 @@ def catalog_table(catalog: pd.DataFrame) -> pd.DataFrame:
             "Посилання": catalog["url"].to_numpy(),
         }
     )
+
+
+# a spreadsheet runs a cell that starts like this as a formula, and the text comes from other sites
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _inert(value: object) -> object:
+    if isinstance(value, str) and value.startswith(_FORMULA_STARTS):
+        return f"'{value}"
+    return value
+
+
+def catalog_csv(catalog: pd.DataFrame) -> bytes:
+    """The table as a CSV file a spreadsheet opens safely, with the match when there is one.
+
+    The byte order mark makes Excel read the Ukrainian letters.
+    """
+    table = catalog_table(catalog)
+    if "match" in catalog.columns:
+        table.insert(0, "Збіг, %", (catalog["match"] * 100).round().astype("Int64").to_numpy())
+    text: str = table.map(_inert).to_csv(index=False)
+    return text.encode("utf-8-sig")
 
 
 PAGE_SIZE = 15  # vacancies on a page of the list

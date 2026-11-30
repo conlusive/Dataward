@@ -103,7 +103,7 @@ dynamics, vacancies_tab, categories_tab, levels_tab, table_tab = st.tabs(
 )
 # only the open tab is built, so the charts of the closed ones cost nothing; Streamlit forgets a
 # widget it did not draw, so the selectors of a closed tab are kept by hand
-ui.keep("mk_metric", "mk_split", "mkt_sort")
+ui.keep("mk_metric", "mk_split")
 
 with dynamics:
     if dynamics.open:

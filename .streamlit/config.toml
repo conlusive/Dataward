@@ -31,6 +31,8 @@ chartCategoricalColors = ["#7A5AE0", "#2E8FD0", "#C08A10", "#DB5F93"]
 [server]
 # dashboard/static (the logo and the tab icons) is served at /app/static, see dashboard_icon.py
 enableStaticServing = true
+# a resume is the only thing visitors upload (the same number as MAX_MB in dashboard_resume.py)
+maxUploadSize = 5
 
 [client]
 toolbarMode = "minimal"

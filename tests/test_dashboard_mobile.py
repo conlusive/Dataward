@@ -33,11 +33,15 @@ def test_the_card_of_a_tapped_vacancy_covers_the_screen_only_on_a_phone() -> Non
     phone = css[css.index("a phone: Streamlit") :]  # the rules for a narrow screen
 
     # off a phone: a sticky card beside the list, and no "back" button
-    assert re.search(r"\.st-key-cat_detail, \.st-key-mkt_detail \{ position: sticky", css)
-    assert "st-key-cat_close_open, .st-key-mkt_close_open {\n  display: none; }" in css
+    assert re.search(
+        r"\.st-key-cat_detail, \.st-key-mkt_detail, \.st-key-res_detail \{ position: sticky", css
+    )
+    assert ".st-key-res_close, .st-key-res_close_open {\n  display: none; }" in css
     # on a phone: a card nobody has tapped is hidden, the tapped one (its button has the key
     # *_close_open) is fixed over the whole screen
-    assert re.search(r"\.st-key-cat_detail, \.st-key-mkt_detail \{ display: none; \}", phone)
+    assert re.search(
+        r"\.st-key-cat_detail, \.st-key-mkt_detail, \.st-key-res_detail \{ display: none; \}", phone
+    )
     tapped = (
         r"\.st-key-cat_detail:has\(\.st-key-cat_close_open\)[^{]*"
         r"\{\s*display: flex; position: fixed"

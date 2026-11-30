@@ -171,6 +171,25 @@ button[kind], [data-testid="stDownloadButton"] button, [data-testid="stLinkButto
   margin: 0.1rem 0 0.2rem; }
 .dw-muted { color: var(--ink-3); font-size: var(--fs-sm); }
 
+/* how a vacancy fits the resume or the profile: the figure, a bar, what is there and what not */
+.dw-fit { border: 1px solid var(--line);
+  border-left: 4px solid var(--tone); border-radius: var(--r); padding: var(--s3) var(--s4);
+  margin: 0 0 var(--s4); background: color-mix(in srgb, var(--tone) 7%, transparent); }
+.dw-fit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.dw-fit-head b { font-family: var(--display); font-size: var(--fs-xl); color: var(--ink);
+  font-variant-numeric: tabular-nums; }
+.dw-fit-head span { color: var(--tone); font-size: var(--fs-sm); font-weight: 600; }
+.dw-fit-head em { color: var(--ink-3); font-size: var(--fs-xs); font-style: normal; }
+.dw-fit-bar { height: 6px; background: var(--grid); border-radius: 999px; overflow: hidden;
+  margin: var(--s2) 0; }
+.dw-fit-bar span { display: block; height: 100%; background: var(--tone); }
+.dw-fit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
+  margin-top: var(--s2); }
+.dw-fit-row > i { color: var(--ink-3); font-size: var(--fs-xs); font-style: normal;
+  min-width: 4.5rem; }
+.dw-chip.have { border-color: var(--ok); color: var(--ink); }
+.dw-chip.lack { border-style: dashed; color: var(--ink-2); }
+
 /* a small screen: one column, a smaller title */
 @media (max-width: 720px) {
   .dw-title { font-size: var(--fs-xl); }
@@ -310,6 +329,14 @@ button[kind="pills"], button[kind="pillsActive"],
 .dw-active .dw-tag { border: 2px solid var(--accent); color: var(--accent);
   padding: 0.1rem 0.6rem; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .dw-active .dw-none { color: var(--ink-3); }
+/* the same tags as buttons: a click removes the filter */
+.st-key-cat_active { gap: 0.5rem !important; margin: 0.4rem 0 var(--s3); }
+.st-key-cat_active button { min-height: 2rem; padding: 0.1rem 0.8rem;
+  border: 1px solid var(--accent) !important; border-radius: 999px !important;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.st-key-cat_active button * { font-size: var(--fs-xs) !important; }
+.st-key-cat_active button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--ink); }
 .dw-answer { border-left: 4px solid var(--accent); background: var(--card);
   padding: var(--s3) var(--s4);
   margin: 0.6rem 0; color: var(--ink); font-size: var(--fs-md); line-height: 1.55; }
@@ -369,18 +396,22 @@ _PHONE = """
 
   /* the sort on a row, the pager (back, the count, forward) centred on the next one */
   .st-key-cat_bar [data-testid="stColumn"]:first-child,
-  .st-key-mkt_bar [data-testid="stColumn"]:first-child {
+  .st-key-mkt_bar [data-testid="stColumn"]:first-child,
+  .st-key-res_bar [data-testid="stColumn"]:first-child {
     min-width: 100% !important; flex-basis: 100% !important; }
   .st-key-cat_bar > [data-testid="stHorizontalBlock"],
-  .st-key-mkt_bar > [data-testid="stHorizontalBlock"] { justify-content: center; }
+  .st-key-mkt_bar > [data-testid="stHorizontalBlock"],
+  .st-key-res_bar > [data-testid="stHorizontalBlock"] { justify-content: center; }
 
   /* the card of a tapped vacancy (its "back" button has the key *_close_open) covers the screen;
      a card nobody has tapped is hidden: below the list it would be a page away */
-  .st-key-cat_detail, .st-key-mkt_detail { display: none; }
-  .st-key-cat_detail:has(.st-key-cat_close_open), .st-key-mkt_detail:has(.st-key-mkt_close_open) {
+  .st-key-cat_detail, .st-key-mkt_detail, .st-key-res_detail { display: none; }
+  .st-key-cat_detail:has(.st-key-cat_close_open),
+  .st-key-mkt_detail:has(.st-key-mkt_close_open), .st-key-res_detail:has(.st-key-res_close_open) {
     display: flex; position: fixed; inset: 0; z-index: 1000000; overflow-y: auto;
     border-radius: var(--r); background: var(--bg); padding: var(--s3); box-sizing: border-box; }
-  .st-key-cat_close_open, .st-key-mkt_close_open { display: block; position: sticky; top: 0;
+  .st-key-cat_close_open, .st-key-mkt_close_open, .st-key-res_close_open {
+    display: block; position: sticky; top: 0;
     z-index: 2; background: var(--bg); padding-bottom: var(--s2); }
 }
 
@@ -439,32 +470,42 @@ _WORKSPACE = """
 
 .st-key-dw_scripts { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-.st-key-cat_rows, .st-key-mkt_rows { display: flex; flex-direction: column; gap: var(--s2); }
-.st-key-cat_rows button, .st-key-mkt_rows button { height: 5.2rem; min-height: 5.2rem;
+.st-key-cat_rows, .st-key-mkt_rows, .st-key-res_rows {
+  display: flex; flex-direction: column; gap: var(--s2); }
+.st-key-cat_rows button, .st-key-mkt_rows button, .st-key-res_rows button {
+  height: 5.2rem; min-height: 5.2rem;
   box-sizing: border-box;
   padding: var(--s2) var(--s3); justify-content: flex-start; align-items: flex-start;
   text-align: left; background: var(--card); border: 1px solid var(--line);
   border-left-width: 4px; border-radius: var(--r); }
 /* every box inside the button spans it and starts at the left (Streamlit centres them and lets
    them shrink to their text, which put each line at a different offset) */
-.st-key-cat_rows button div, .st-key-mkt_rows button div { width: 100%; min-width: 0;
+.st-key-cat_rows button div, .st-key-mkt_rows button div, .st-key-res_rows button div {
+  width: 100%; min-width: 0;
   justify-content: flex-start; text-align: left; }
 /* the lines are separated by a newline in the label; one line each, cut with an ellipsis. Every
    row has the same fixed height, so a row with two lines and one with three line up. The title is
    bold text, not a block: a block followed by a newline would leave an empty line under it */
-.st-key-cat_rows button p, .st-key-mkt_rows button p { margin: 0; width: 100%;
+.st-key-cat_rows button p, .st-key-mkt_rows button p, .st-key-res_rows button p {
+  margin: 0; width: 100%;
   white-space: pre; overflow: hidden; text-overflow: ellipsis; text-align: left;
   font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.4; }
-.st-key-cat_rows button p strong, .st-key-mkt_rows button p strong { color: var(--ink);
+.st-key-cat_rows button p strong, .st-key-mkt_rows button p strong,
+.st-key-res_rows button p strong { color: var(--ink);
   font-size: var(--fs-md); }
-.st-key-cat_rows button p code, .st-key-mkt_rows button p code { background: none; padding: 0;
+.st-key-cat_rows button p code, .st-key-mkt_rows button p code, .st-key-res_rows button p code {
+  background: none; padding: 0;
   color: var(--accent); font-family: inherit; font-size: var(--fs-sm); }
-.st-key-cat_rows button p em, .st-key-mkt_rows button p em { font-style: normal; }
-.st-key-cat_rows button:hover, .st-key-mkt_rows button:hover { border-color: var(--accent); }
-.st-key-cat_rows button[kind="primary"], .st-key-mkt_rows button[kind="primary"] {
+.st-key-cat_rows button p em, .st-key-mkt_rows button p em, .st-key-res_rows button p em {
+  font-style: normal; }
+.st-key-cat_rows button:hover, .st-key-mkt_rows button:hover, .st-key-res_rows button:hover {
+  border-color: var(--accent); }
+.st-key-cat_rows button[kind="primary"], .st-key-mkt_rows button[kind="primary"],
+.st-key-res_rows button[kind="primary"] {
   background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent); }
-.st-key-cat_detail, .st-key-mkt_detail { position: sticky; top: 3.5rem; }
-.st-key-cat_close, .st-key-mkt_close, .st-key-cat_close_open, .st-key-mkt_close_open {
+.st-key-cat_detail, .st-key-mkt_detail, .st-key-res_detail { position: sticky; top: 3.5rem; }
+.st-key-cat_close, .st-key-mkt_close, .st-key-cat_close_open, .st-key-mkt_close_open,
+.st-key-res_close, .st-key-res_close_open {
   display: none; }
 .st-key-dw_undo { border: 2px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -475,21 +516,27 @@ _WORKSPACE = """
 .st-key-cat_bar [data-testid="stColumn"]:nth-child(2),
 .st-key-cat_bar [data-testid="stColumn"]:nth-child(4),
 .st-key-mkt_bar [data-testid="stColumn"]:nth-child(2),
-.st-key-mkt_bar [data-testid="stColumn"]:nth-child(4) {
+.st-key-mkt_bar [data-testid="stColumn"]:nth-child(4),
+.st-key-res_bar [data-testid="stColumn"]:nth-child(2),
+.st-key-res_bar [data-testid="stColumn"]:nth-child(4) {
   flex: 0 0 2.5rem !important; width: 2.5rem !important; min-width: 2.5rem !important; }
 .st-key-cat_bar [data-testid="stColumn"]:nth-child(3),
-.st-key-mkt_bar [data-testid="stColumn"]:nth-child(3) {
+.st-key-mkt_bar [data-testid="stColumn"]:nth-child(3),
+.st-key-res_bar [data-testid="stColumn"]:nth-child(3) {
   flex: 0 0 8.5rem !important; width: 8.5rem !important; min-width: 0 !important; }
 .dw-pager { text-align: center; font-size: var(--fs-sm); color: var(--ink-2);
   padding-bottom: 0.65rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .st-key-cat_back button, .st-key-cat_next button, .st-key-mkt_back button,
-.st-key-mkt_next button { width: 2.5rem; min-width: 2.5rem; height: 2.5rem; min-height: 2.5rem;
+.st-key-mkt_next button, .st-key-res_back button, .st-key-res_next button {
+  width: 2.5rem; min-width: 2.5rem; height: 2.5rem; min-height: 2.5rem;
   padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; }
 .st-key-cat_back button:hover:not(:disabled), .st-key-cat_next button:hover:not(:disabled),
-.st-key-mkt_back button:hover:not(:disabled), .st-key-mkt_next button:hover:not(:disabled) {
+.st-key-mkt_back button:hover:not(:disabled), .st-key-mkt_next button:hover:not(:disabled),
+.st-key-res_back button:hover:not(:disabled), .st-key-res_next button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08); border-color: var(--ink-3); }
 .st-key-cat_back button:disabled, .st-key-cat_next button:disabled,
-.st-key-mkt_back button:disabled, .st-key-mkt_next button:disabled {
+.st-key-mkt_back button:disabled, .st-key-mkt_next button:disabled,
+.st-key-res_back button:disabled, .st-key-res_next button:disabled {
   opacity: 0.35; border-color: var(--line); }
 
 /* the filter bar sits above the list, not in the menu: every control has a label of one height
@@ -504,6 +551,12 @@ _WORKSPACE = """
 .st-key-cat_filters { border: 1px solid var(--line); background: var(--card);
   padding: var(--s4) var(--s5); margin-bottom: var(--s4); }
 .st-key-cat_filters [data-testid="stVerticalBlock"] { gap: var(--s3); }
+/* the resume page's filters: every level in sight, on as many lines as it takes */
+.st-key-res_levels [data-testid="stButtonGroup"] > div { flex-wrap: wrap; gap: var(--s2); }
+/* the resume's drop zone speaks the page's language (Streamlit's own words are English) */
+[class*="st-key-res_file_"] button p { font-size: 0em; }
+[class*="st-key-res_file_"] button p::after { content: "Обрати файл"; font-size: var(--fs-sm); }
+[class*="st-key-res_file_"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none; }
 
 /* the avatar sits at the bottom of the sidebar whatever else is above it */
 [data-testid="stSidebarContent"] { display: flex; flex-direction: column; height: 100vh;
@@ -655,12 +708,16 @@ button[kind="pills"], button[kind="pillsActive"], [data-testid="stBaseButton-pil
 /* tabs, lists and the open vacancy */
 button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 [data-baseweb="tab-highlight"] { height: 3px; border-radius: 999px; }
-.st-key-cat_rows button, .st-key-mkt_rows button { border-radius: 16px !important;
+.st-key-cat_rows button, .st-key-mkt_rows button, .st-key-res_rows button {
+  border-radius: 16px !important;
   border-width: 1px; border-left-width: 1px; }
-.st-key-cat_rows button[kind="primary"], .st-key-mkt_rows button[kind="primary"] {
+.st-key-cat_rows button[kind="primary"], .st-key-mkt_rows button[kind="primary"],
+.st-key-res_rows button[kind="primary"] {
   background: var(--powder); border-color: var(--powder); }
 .st-key-cat_rows button[kind="primary"] p, .st-key-mkt_rows button[kind="primary"] p,
-.st-key-cat_rows button[kind="primary"] p strong, .st-key-mkt_rows button[kind="primary"] p strong {
+.st-key-cat_rows button[kind="primary"] p strong,
+.st-key-mkt_rows button[kind="primary"] p strong, .st-key-res_rows button[kind="primary"] p,
+.st-key-res_rows button[kind="primary"] p strong {
   color: var(--on-block); }
 .st-key-dw_undo { border-radius: var(--r); border-width: 1px; }
 #dw-overlay { background: rgba(1, 4, 9, 0.72); }
@@ -768,8 +825,8 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
   .dw-section { margin-top: var(--s5); }
   .dw-title { font-size: 2rem; }
   [data-baseweb="select"] > div { min-height: 2.75rem; }
-  .st-key-cat_rows button, .st-key-mkt_rows button { min-height: 3.4rem; }
-  .st-key-cat_detail, .st-key-mkt_detail { position: static; }
+  .st-key-cat_rows button, .st-key-mkt_rows button, .st-key-res_rows button { min-height: 3.4rem; }
+  .st-key-cat_detail, .st-key-mkt_detail, .st-key-res_detail { position: static; }
 }
 
 /* a phone: the top bar is the mark on the left and a burger icon on the right, as in most
@@ -955,6 +1012,35 @@ def chips(items: list[str], required: list[str] | None = None) -> str:
         for item in items
     )
     return f'<div class="dw-chips">{tags}</div>' if tags else ""
+
+
+FIT_CHIPS = 8  # skills named in each row of the match block; the rest are counted
+
+
+def _fit_row(label: str, kind: str, mark: str, skills: list[str]) -> str:
+    if not skills:
+        return ""
+    names = [f"{mark} {name}" for name in skills[:FIT_CHIPS]]
+    if len(skills) > FIT_CHIPS:
+        names.append(f"+{len(skills) - FIT_CHIPS}")
+    tags = "".join(f'<span class="dw-chip {kind}">{escape(name)}</span>' for name in names)
+    return f'<div class="dw-fit-row"><i>{label}</i>{tags}</div>'
+
+
+def fit_card(
+    score: float, words: str, whose: str, tone: str, have: list[str], missing: list[str]
+) -> str:
+    """How a vacancy fits: the share, the verdict in words and the skills there and missing."""
+    icon, colour = TONES[tone]
+    return (
+        f'<div class="dw-fit" style="--tone:{colour}"><div class="dw-fit-head">'
+        f"<b>{score:.0%}</b><span>{icon} {escape(words)}</span>"
+        f"<em>збіг навичок із вашим {escape(whose)}</em></div>"
+        f'<div class="dw-fit-bar"><span style="width:{score:.0%}"></span></div>'
+        + _fit_row("Є", "have", "✓", have)
+        + _fit_row("Бракує", "lack", "+", missing)
+        + "</div>"
+    )
 
 
 def facts(rows: list[tuple[str, str]]) -> str:

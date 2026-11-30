@@ -37,6 +37,7 @@ MARKER: Final = "<!-- dataward-head -->"
 THEME_COLOUR: Final = "#0D1117"
 PAGES: Final[tuple[tuple[str, str], ...]] = (
     ("Каталог вакансій", "catalog"),
+    ("Підбір вакансій за резюме", "resume"),
     ("Ринок: скільки вакансій і куди", "market"),
     ("Навички: що вимагають", "skills"),
     ("Зарплати за ролями і рівнями", "salary"),
