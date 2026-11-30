@@ -8,6 +8,7 @@ from typing import Any
 from selectolax.lexbor import LexborHTMLParser
 
 from jobmarket.silver.model import ParsedVacancy, ParseError
+from jobmarket.silver.salary import format_declared
 from jobmarket.silver.text import html_to_text
 
 SOURCE = "djinni"
@@ -38,16 +39,7 @@ def _salary_raw(base_salary: Any) -> str | None:
         return None
     value = base_salary.get("value") or {}
     low, high = value.get("minValue"), value.get("maxValue")
-    if low is None and high is None:
-        return None
-    amount = (
-        f"{low}-{high}"
-        if low is not None and high is not None
-        else str(low if high is None else high)
-    )
-    unit = value.get("unitText")
-    currency = base_salary.get("currency")
-    return f"{amount} {currency}" + (f"/{unit}" if unit else "")
+    return format_declared(low, high, base_salary.get("currency"), value.get("unitText"))
 
 
 def _as_list(value: Any) -> list[str]:

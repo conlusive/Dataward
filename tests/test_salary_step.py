@@ -86,6 +86,34 @@ def test_recomputing_gives_the_same_result_and_clears_stale_values(silver: Silve
     assert _salary(silver, "dou:4") == (None, None, None, None)
 
 
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Salary: €45,000 to €55,000 per year",
+        "Competitive compensation. Well-being program (250 USD per year)",
+    ],
+)
+def test_a_second_pass_does_not_read_its_own_fragment_as_a_declared_range(
+    silver: SilverStore, description: str
+) -> None:
+    _add(silver, "dou:5", description=description)
+    apply_salaries(silver, "dou")
+    first = _salary(silver, "dou:5")
+
+    stats = apply_salaries(silver, "dou")
+
+    assert _salary(silver, "dou:5") == first
+    assert stats.declared == 0
+
+
+def test_a_fragment_stored_by_an_earlier_version_is_derived_again(silver: SilverStore) -> None:
+    _add(silver, "dou:6", description="Compensation: sport up to 500$ a year", raw="500$")
+
+    apply_salaries(silver, "dou")
+
+    assert _salary(silver, "dou:6") == (None, None, None, None)
+
+
 def test_a_source_without_vacancies_is_a_no_op(silver: SilverStore) -> None:
     stats = apply_salaries(silver, "dou")
 

@@ -15,6 +15,9 @@ MONTHS_PER_YEAR = 12
 MIN_MONTHLY_OR_YEARLY_AMOUNT = 100  # smaller numbers next to a currency are bonuses, prices, ...
 MIN_HOURLY_AMOUNT = 5
 MAX_MONTHLY_AMOUNT = 1_000_000  # larger ones are company revenue, not a salary
+# Monthly pay named in running text is trusted only inside these bounds. Below: a sport or course
+# allowance; above: an ad budget, a deal size, a team's earnings. A declared range is not bounded.
+TEXT_MONTHLY_BOUNDS = {"USD": (300, 20_000), "EUR": (300, 20_000), "UAH": (8_000, 800_000)}
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,13 @@ _EXPRESSION = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
+# "1700-1800 USD/MONTH": the form ``format_declared`` writes, so a range the employer declared can
+# be told from a fragment an earlier run cut out of the description.
+_DECLARED = re.compile(r"^\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)? [A-Z]{3}/[A-Z]+$")
+_NOT_PAY_BEFORE = re.compile(
+    r"(?:deal\s+size|ad\s+spend|revenue|turnover|оборот[а-яіїєґ]*|профіт[а-яіїєґ]*)[^.\n\d]{0,20}$",
+    re.IGNORECASE,
+)
 _NOT_MONEY_AFTER = re.compile(r"\s*(?:m\b|mm\b|bn\b|million|billion|млн|млрд|%)", re.IGNORECASE)
 _OPEN_UPPER = re.compile(r"^(?:від|from|min)$", re.IGNORECASE)
 _OPEN_LOWER = re.compile(r"^(?:до|up\s+to|upto|max|не\s+більше)$", re.IGNORECASE)
@@ -67,7 +77,9 @@ _PERIOD_AFTER: tuple[tuple[Period, re.Pattern[str]], ...] = (
     (
         "year",
         re.compile(
-            r"^\s*(?:/\s*(?:рік|year|yr)\b|per\s+(?:year|annum)|annually|yearly|на\s+рік|в\s+рік)",
+            r"^\s*(?:(?:gross|net|brutto|base)\s*)*"
+            r"(?:/\s*(?:рік|year|yr)\b|per\s+(?:year|annum)|a\s+year|annual(?:ly)?\b|yearly"
+            r"|на\s+рік|в\s+рік)",
             re.I,
         ),
     ),
@@ -122,6 +134,20 @@ def _multiplier(token: str | None) -> float:
     return 1.0 if token is None else 1000.0
 
 
+def format_declared(
+    low: object | None, high: object | None, currency: object, unit: object | None
+) -> str | None:
+    """A range the page declares in its structured data, as the text ``salary_raw`` keeps."""
+    amounts = [str(x) for x in (low, high) if x is not None]
+    if not amounts:
+        return None
+    return f"{'-'.join(amounts)} {currency}/{unit or 'MONTH'}"
+
+
+def is_declared(raw: str) -> bool:
+    return _DECLARED.match(raw) is not None
+
+
 def _period_after(text: str, end: int) -> Period:
     window = text[end : end + 30]
     for period, pattern in _PERIOD_AFTER:
@@ -138,6 +164,13 @@ def _is_net(text: str, start: int, end: int) -> bool | None:
     return False if gross else None
 
 
+def _is_plausible_in_text(text: str, match: re.Match[str], found: Salary) -> bool:
+    if _NOT_PAY_BEFORE.search(text[max(0, match.start() - 40) : match.start()]):
+        return False
+    low, high = TEXT_MONTHLY_BOUNDS[found.currency]
+    return all(low <= x <= high for x in (found.min, found.max) if x is not None)
+
+
 def _has_pay_context(text: str, match: re.Match[str]) -> bool:
     window = text[max(0, match.start() - _CONTEXT_BEFORE) : match.end() + _CONTEXT_AFTER]
     return _PAY_CONTEXT.search(window) is not None
@@ -147,14 +180,17 @@ def parse_salary(text: str, *, require_context: bool = False) -> Salary | None:
     """First plausible salary in ``text``.
 
     ``require_context`` is for running text such as a job description: an amount only counts when
-    a pay word ("salary", "зарплата", "rate", "на руки", ...) is close to it. Leave it off for text
-    that is already known to be a salary, like a declared range.
+    a pay word ("salary", "зарплата", "rate", "на руки", ...) is close to it and its monthly size
+    is that of a salary. Leave it off for text that is already known to be a salary, like a
+    declared range.
     """
     for match in _EXPRESSION.finditer(text):
         found = _interpret(text, match)
         if found is None:
             continue
-        if require_context and not _has_pay_context(text, match):
+        if require_context and not (
+            _has_pay_context(text, match) and _is_plausible_in_text(text, match, found)
+        ):
             continue
         return found
     return None

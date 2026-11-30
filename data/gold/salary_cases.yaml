@@ -83,3 +83,12 @@ free_text_cases:
   - {text: "Benefits We Offer: $100/month for Health & Wellness expenses", expect: null}
   - {text: "допомагаємо бізнесам, які працюють із бюджетами від $100K на місяць", expect: null}
   - {text: "Ми пропонуємо $3000 для нових співробітників", expect: null}  # no pay word: not trusted in running text
+  - {text: "💶 Salary: €45,000 to €55,000 gross annual base salary", min: 3750, max: 4583.33, currency: EUR, period: year, net: false}
+  - {text: "Budget: Up to €72,000 gross/year, salary depends on experience", min: null, max: 6000, currency: EUR, period: year, net: false}
+  - {text: "Competitive compensation. Well-being program (250 USD per year)", expect: null}
+  - {text: "Компенсація спорту в межах 500$ в рік", expect: null}
+  - {text: "Coworking compensation up to $200 USD/month", expect: null}
+  - {text: "Your pay grows with results: scale monthly ad spend to $100,000", expect: null}
+  - {text: "Середній чистий дохід наших баєрів - $20-30K", expect: null}
+  - {text: "Compensation: 10% commission. Deal size: $750–$20,000 and above, up to $40,000", expect: null}
+  - {text: "Ставка 20 000 грн на випробувальний термін", min: 20000, max: 20000, currency: UAH}

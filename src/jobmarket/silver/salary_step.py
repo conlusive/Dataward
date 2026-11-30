@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from jobmarket.silver.salary import parse_salary
+from jobmarket.silver.salary import is_declared, parse_salary
 from jobmarket.silver.store import SilverStore
 
 
@@ -20,7 +20,7 @@ def apply_salaries(silver: SilverStore, source: str) -> SalaryStats:
     updates: list[tuple[str, str | None, float | None, float | None, str | None]] = []
     for vacancy_id, title, description, raw in silver.salary_inputs(source):
         stats.vacancies += 1
-        if raw:
+        if raw and is_declared(raw):
             found = parse_salary(raw)
             stats.declared += found is not None
         else:
