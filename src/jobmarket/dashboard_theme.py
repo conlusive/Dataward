@@ -83,12 +83,9 @@ h1, h2, h3, h4 { font-family: var(--display) !important; }
 
 /* sidebar */
 [data-testid="stSidebar"] { background: var(--card); border-right: 1px solid var(--line); }
-[data-testid="stSidebarNavLink"] { border-radius: var(--r); font-size: var(--fs-sm);
-  border-left: 4px solid transparent; }
-[data-testid="stSidebarNavLink"]:hover { border-left-color: var(--line); }
+[data-testid="stSidebarNavLink"] { border-radius: var(--r); font-size: var(--fs-sm); }
 [data-testid="stSidebarNavLink"][aria-current="page"] {
   background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
-  border-left-color: var(--accent);
 }
 [data-testid="stSidebarNavSeparator"], [data-testid="stSidebarNav"] span[class*="Header"] {
   font-family: var(--display); font-size: var(--fs-md); color: var(--ink-3);
@@ -99,11 +96,10 @@ h1, h2, h3, h4 { font-family: var(--display) !important; }
   margin: 1.1rem 0 0.35rem;
   border-top: 1px solid var(--line); padding-top: 0.7rem; }
 
-/* the page header: a prompt, the title and a blinking cursor */
+/* the page header: one heading (the page's name, or the big title of the home page) */
 .dw-hero { display: flex; justify-content: space-between; align-items: flex-end;
   gap: 1.5rem; flex-wrap: wrap; margin: 0 0 1.4rem; }
-.dw-eyebrow { font-size: var(--fs-xs); color: var(--accent);
-  margin-bottom: 0.6rem; }
+.dw-page { margin: 0; padding: 0; color: var(--accent); }
 .dw-title { font-family: var(--display); font-weight: 600; font-size: var(--fs-2xl);
   line-height: 1.1; color: var(--ink); margin: 0; }
 .dw-sub { color: var(--ink-3); font-size: var(--fs-sm); margin-top: 0.6rem; max-width: 48rem; }
@@ -154,7 +150,10 @@ button[kind], [data-testid="stDownloadButton"] button, [data-testid="stLinkButto
 [data-testid="stPageLink"] a { padding: 0.2rem 0; background: transparent;
   border-radius: var(--r); }
 [data-testid="stPageLink"] a:hover { color: var(--accent); }
-[data-testid="stAlert"] { border-radius: var(--r); border-left: 4px solid var(--accent); }
+/* a long link label takes a second line on a narrow screen (it was cut off) */
+[data-testid="stPageLink"] a { height: auto; }
+[data-testid="stPageLink"] a span:has(p), [data-testid="stPageLink"] a p { white-space: normal; }
+[data-testid="stAlert"] { border-radius: var(--r); }
 
 /* skill tags and fact lists (the vacancy card) */
 .dw-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.8rem; }
@@ -172,8 +171,8 @@ button[kind], [data-testid="stDownloadButton"] button, [data-testid="stLinkButto
 .dw-muted { color: var(--ink-3); font-size: var(--fs-sm); }
 
 /* how a vacancy fits the resume or the profile: the figure, a bar, what is there and what not */
-.dw-fit { border: 1px solid var(--line);
-  border-left: 4px solid var(--tone); border-radius: var(--r); padding: var(--s3) var(--s4);
+.dw-fit { border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--line));
+  border-radius: var(--r); padding: var(--s3) var(--s4);
   margin: 0 0 var(--s4); background: color-mix(in srgb, var(--tone) 7%, transparent); }
 .dw-fit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
 .dw-fit-head b { font-family: var(--display); font-size: var(--fs-xl); color: var(--ink);
@@ -268,8 +267,9 @@ _BLOCKS = """
 [data-testid="stNavSectionHeader"] { pointer-events: none; cursor: default; }
 [data-testid="stNavSectionHeader"] [data-testid="stIconMaterial"] { display: none; }
 
-/* on a desktop the sidebar is part of the layout, not a drawer: it cannot be collapsed. On a
-   phone it is a drawer (closed at the start, see dashboard_mobile.py), so its buttons stay */
+/* on a desktop the sidebar is part of the layout, not a drawer: it cannot be collapsed (and a
+   window that was narrowed gets it back, see dashboard_mobile.py). On a phone it is a drawer,
+   closed at the start, so its buttons stay */
 @media (min-width: 769px) {
   [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapsedControl"],
   [data-testid="stExpandSidebarButton"], button[kind="headerNoPadding"] {
@@ -337,7 +337,7 @@ button[kind="pills"], button[kind="pillsActive"],
 .st-key-cat_active button * { font-size: var(--fs-xs) !important; }
 .st-key-cat_active button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--ink); }
-.dw-answer { border-left: 4px solid var(--accent); background: var(--card);
+.dw-answer { border: 1px solid var(--line); background: var(--card);
   padding: var(--s3) var(--s4);
   margin: 0.6rem 0; color: var(--ink); font-size: var(--fs-md); line-height: 1.55; }
 .dw-q-meta { color: var(--ink-3); font-size: var(--fs-sm); margin-bottom: 0.3rem; }
@@ -446,7 +446,7 @@ _WORKSPACE = """
 /* domains: a colour per part of the product, used for the label, the marker and the accent */
 .dw-d-jobs { --dom: var(--d-jobs); } .dw-d-grow { --dom: var(--d-grow); }
 .dw-d-market { --dom: var(--d-market); } .dw-d-system { --dom: var(--d-system); }
-.dw-section::before, .dw-eyebrow, .dw-stat i, .dw-card-title::before { color: var(--dom,
+.dw-section::before, .dw-page, .dw-stat i, .dw-card-title::before { color: var(--dom,
   var(--accent)); }
 .dw-section b { color: var(--dom, var(--accent)); }
 /* a group takes its colour from a page inside it, not from its place: the public copy has fewer
@@ -455,10 +455,7 @@ _WORKSPACE = """
 [data-testid="stSidebarNavItems"] > div:has(a[href$="learn"]) { --dom: var(--d-grow); }
 [data-testid="stSidebarNavItems"] > div:has(a[href$="market"]) { --dom: var(--d-market); }
 [data-testid="stSidebarNavItems"] > div:has(a[href$="system"]) { --dom: var(--d-system); }
-[data-testid="stNavSectionHeader"] { border-left: 4px solid var(--dom, var(--line));
-  padding-left: 0.5rem; }
-[data-testid="stSidebarNavItems"] a[aria-current="page"] {
-  border-left-color: transparent !important; color: var(--ink) !important; }
+[data-testid="stSidebarNavItems"] a[aria-current="page"] { color: var(--ink) !important; }
 
 /* the menu is compact so that it fits without a scrollbar; the profile is the avatar below */
 [data-testid="stSidebarNavLink"] { padding-top: 0.1rem !important;
@@ -482,7 +479,7 @@ _WORKSPACE = """
   box-sizing: border-box;
   padding: var(--s2) var(--s3); justify-content: flex-start; align-items: flex-start;
   text-align: left; background: var(--card); border: 1px solid var(--line);
-  border-left-width: 4px; border-radius: var(--r); }
+  border-radius: var(--r); }
 /* every box inside the button spans it and starts at the left (Streamlit centres them and lets
    them shrink to their text, which put each line at a different offset) */
 .st-key-cat_rows button div, .st-key-mkt_rows button div, .st-key-res_rows button div {
@@ -587,8 +584,7 @@ _WORKSPACE = """
 .st-key-dw_avatar { position: relative; z-index: 5; background: var(--card);
   border-top: 1px solid var(--line); padding: var(--s2) 0 var(--s1); }
 @media (max-height: 780px) {
-  [data-testid="stSidebarNavLink"] { min-height: 1.6rem !important;
-    border-left: 4px solid color-mix(in srgb, var(--dom, var(--line)) 55%, transparent); }
+  [data-testid="stSidebarNavLink"] { min-height: 1.6rem !important; }
   [data-testid="stNavSectionHeader"] { display: none; }
   [data-testid="stSidebarNavItems"] > div { margin-top: var(--s2); }
 }
@@ -615,7 +611,6 @@ _WORKSPACE = """
 
 /* an action: what to do now, coloured by the part of the product it leads to */
 .dw-todo { background: var(--card); border: 1px solid var(--line);
-  border-left: 6px solid var(--dom);
   padding: var(--s3) var(--s4); margin-bottom: var(--s2); }
 .dw-todo-kind { font-family: var(--display); font-size: var(--fs-xs); color: var(--dom); }
 .dw-todo-text { font-size: var(--fs-md); color: var(--ink); margin-top: 0.15rem; }
@@ -648,11 +643,13 @@ _CALM = """
 .dw-lead, .dw-vac-title, .dw-dir-name { font-weight: 700; letter-spacing: -0.02em; }
 
 /* labels: small capitals, wide tracking */
-.dw-eyebrow, .dw-section, .dw-card-title, [data-testid="stMetricLabel"] *, .dw-stat em, .dw-fl,
+.dw-section, .dw-card-title, [data-testid="stMetricLabel"] *, .dw-stat em, .dw-fl,
 .dw-todo-kind, [data-testid="stNavSectionHeader"], .dw-ring-cap, .dw-q-meta {
   font-family: var(--body); font-size: var(--fs-xs) !important; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.14em; }
-.dw-eyebrow { color: var(--dom, var(--accent)); }
+.dw-page { font-family: var(--body) !important; font-size: var(--fs-md) !important;
+  font-weight: 700 !important; line-height: 1.3 !important; text-transform: uppercase;
+  letter-spacing: 0.14em !important; color: var(--dom, var(--accent)) !important; }
 .dw-card-title { color: var(--ink-2); }
 
 /* a section: a rule, its number in dots, its name. The number is counted by the page itself */
@@ -707,14 +704,14 @@ button[kind="pills"], button[kind="pillsActive"], [data-testid="stBaseButton-pil
 
 /* the menu has no panel: it sits on the page; the open page is a quiet, squarish block */
 [data-testid="stSidebar"] { background: transparent; border-right: 0; }
-[data-testid="stSidebarNavLink"] { border-radius: 10px !important; border-left: 0 !important;
+[data-testid="stSidebarNavLink"] { border-radius: 10px !important;
   margin: 1px 0; padding-left: 0.9rem; }
 [data-testid="stSidebarNavLink"]:hover { background: rgba(255, 255, 255, 0.05); }
 [data-testid="stSidebarNavItems"] a[aria-current="page"] {
   background: rgba(255, 255, 255, 0.09) !important; }
 [data-testid="stSidebarNavItems"] a[aria-current="page"] * {
   color: var(--ink) !important; font-weight: 600; }
-[data-testid="stNavSectionHeader"] { border-left: 0 !important; padding-left: 0.9rem;
+[data-testid="stNavSectionHeader"] { padding-left: 0.9rem;
   color: var(--dom, var(--ink-3)); }
 .st-key-dw_avatar { background: transparent; }
 .dw-avatar-pic { border-radius: 50%; border-width: 1px; background: var(--powder); }
@@ -730,7 +727,7 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 [data-baseweb="tab-highlight"] { height: 3px; border-radius: 999px; }
 .st-key-cat_rows button, .st-key-mkt_rows button, .st-key-res_rows button {
   border-radius: 16px !important;
-  border-width: 1px; border-left-width: 1px; }
+  border-width: 1px; }
 .st-key-cat_rows button[kind="primary"], .st-key-mkt_rows button[kind="primary"],
 .st-key-res_rows button[kind="primary"] {
   background: var(--powder); border-color: var(--powder); }
@@ -765,9 +762,12 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 .dw-flow-day { font-size: var(--fs-sm); color: var(--ink-3); }
 .dw-flow-row b { font-size: var(--fs-sm); color: var(--ink); }
 .dw-flow-row b:first-of-type { text-align: right; }
-.dw-flow-side { display: flex; gap: 3px; flex-wrap: nowrap; min-height: 0.7rem; }
+.dw-flow-side { display: flex; align-items: center; gap: var(--dw-gap, 3px); flex-wrap: nowrap;
+  min-width: 0; min-height: 0.7rem; }
 .dw-flow-side.left { justify-content: flex-end; }
-.dw-flow-side i { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
+/* every dot is one round size: 0.7rem, or less when the longest run would not fit its side */
+.dw-flow-side i { flex: none; aspect-ratio: 1; border-radius: 50%;
+  width: min(0.7rem, calc((100% - (var(--dw-n) - 1) * var(--dw-gap, 3px)) / var(--dw-n))); }
 .dw-flow-axis { align-self: stretch; background: var(--line-2); border-radius: 1px; }
 .dw-flow-note { font-size: var(--fs-xs); color: var(--ink-3); }
 
@@ -779,7 +779,8 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 
 /* the key of a figure of parts: colour, name, share (big), value */
 .dw-key { display: grid; gap: var(--s2); margin: var(--s3) 0 var(--s2); }
-.dw-key-row { display: grid; grid-template-columns: 0.8rem 1fr auto 4.5rem; gap: var(--s3);
+.dw-key-row { display: grid; grid-template-columns: 0.8rem minmax(0, 1fr) auto minmax(2.8rem, auto);
+  gap: var(--s3);
   align-items: baseline; font-size: var(--fs-sm); color: var(--ink-2);
   border-bottom: 1px solid var(--line); padding-bottom: var(--s2); }
 .dw-key-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; align-self: center; }
@@ -791,6 +792,26 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 .dw-dot-ring { max-width: 9.5rem; margin: 0 auto; }
 .dw-dot-waffle { max-width: 11rem; margin: var(--s2) auto; }
 .dw-dot-cols { max-height: 19rem; margin: var(--s2) 0; }
+
+/* the days ring: the figure and the key of the latest day stand side by side while both fit and
+   one under the other when they do not, so it follows any width of the window or the card */
+/* the padding gives back the 1rem Streamlit takes off the end of a markdown block */
+.dw-radial { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: var(--s4) var(--s5); padding-bottom: 1rem; }
+.dw-radial-fig { flex: 3 1 16rem; max-width: 27rem; min-width: 0; text-align: center; }
+.dw-radial-key { flex: 2 1 12rem; max-width: 22rem; min-width: 0; }
+.dw-radial-note, .dw-radial-day { font-size: var(--fs-xs); color: var(--ink-3); }
+.dw-day { cursor: pointer; }
+/* "the market now": the ring and the structure stand side by side only while each has room */
+.st-key-home_now > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+  flex-wrap: wrap; }
+.st-key-home_now > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]
+  > [data-testid="stColumn"] { min-width: min(100%, 19rem); }
+.dw-day .dw-hit { fill: var(--dot-rest); opacity: 0; transition: opacity 0.15s; }
+.dw-day:hover .dw-hit { opacity: 0.4; }
+.dw-day-info { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.dw-day-last .dw-day-info, .dw-day:hover .dw-day-info { opacity: 1; }
+.dw-dot-radial:has(.dw-day:hover) .dw-day-last:not(:hover) .dw-day-info { opacity: 0; }
 .dw-dot-spark { max-height: 2.2rem; }
 .dw-dots .dw-num { font-family: var(--dots); font-weight: 800; fill: var(--ink); }
 .dw-dots .dw-dot-axis { font-family: var(--body); font-weight: 500; fill: var(--ink-3); }
@@ -808,19 +829,18 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 .dw-pills { margin-bottom: var(--s5); }
 
 /* a phone: nothing may be wider than the screen (the page was wider and wandered sideways).
-   The dots of a flow row shrink to fit, grid cells may be narrower than their content, and the
-   page itself is clipped at the screen's edge as the last guard. */
+   The dots of a flow chart get smaller to fit, grid cells may be narrower than their content,
+   and the page itself is clipped at the screen's edge as the last guard. */
 .dw-flow-head, .dw-flow-row {
   grid-template-columns: 2.6rem 2.6rem minmax(0, 1fr) 2px minmax(0, 1fr) 2.6rem; }
-.dw-flow-side { min-width: 0; overflow: hidden; }
-.dw-flow-side i { flex: 0 1 0.7rem; min-width: 3px; height: auto; aspect-ratio: 1; }
 @media (max-width: 768px) {
   html, body, .stApp, [data-testid="stApp"], [data-testid="stAppViewContainer"],
   [data-testid="stMain"] { max-width: 100vw; overflow-x: hidden; }
   [data-testid="stMainBlockContainer"] { max-width: 100%; overflow-x: clip;
     padding-left: 1rem; padding-right: 1rem; }
-  .dw-dots, .dw-flow, .dw-key, .dw-stats, [data-testid="stDataFrame"],
+  .dw-dots, .dw-flow, .dw-key, .dw-radial, .dw-stats, [data-testid="stDataFrame"],
   [data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"] { max-width: 100%; }
+  .dw-flow { --dw-gap: 2px; }
   .dw-flow-head, .dw-flow-row { gap: 4px;
     grid-template-columns: 2.2rem 2.4rem minmax(0, 1fr) 2px minmax(0, 1fr) 2.4rem; }
   .dw-key-row { grid-template-columns: 0.8rem 1fr auto auto; }
@@ -922,7 +942,6 @@ _SITE = """
   [data-testid="stHeaderLogo"] { height: 1.7rem; }
   [data-testid="stExpandSidebarButton"] { width: 2.4rem; height: 2.4rem; }
   .dw-hero { margin-bottom: 0.9rem; gap: 0.6rem; }
-  .dw-eyebrow { margin-bottom: 0.35rem; }
   .dw-title { font-size: 1.75rem; }
   .dw-sub { margin-top: 0.4rem; }
   .dw-section { margin: 1.4rem 0 0.6rem; }
@@ -961,25 +980,27 @@ def pill(text: str, tone: str = "neutral") -> str:
 
 
 def hero(
-    eyebrow: str,
     title: str,
     subtitle: str = "",
     pills: list[str] | None = None,
     *,
+    display: bool = False,
     typed_subtitle: bool = False,
     domain: str | None = None,
 ) -> str:
-    """The header of a page; ``pills`` are already-built chips (see ``pill``).
+    """The header of a page: one heading, so that nothing says the page's name twice.
 
-    With ``typed_subtitle`` the line under the title types itself out.
+    The heading is the page's name in small capitals; ``display`` makes it the big title (the home
+    page). ``pills`` are already-built chips (see ``pill``). With ``typed_subtitle`` the line under
+    the title types itself out.
     """
     line = typed(subtitle) if typed_subtitle and subtitle else escape(subtitle)
     sub = f'<div class="dw-sub">{line}</div>' if subtitle else ""
     chips = f'<div class="dw-pills">{"".join(pills)}</div>' if pills else ""
+    kind = "dw-title" if display else "dw-page"
     return (
         f'<div class="dw-hero{_domain(domain)}"><div>'
-        f'<div class="dw-eyebrow">{escape(eyebrow)}</div>'
-        f'<h1 class="dw-title">{escape(title)}</h1>{sub}</div>{chips}</div>'
+        f'<h1 class="{kind}">{escape(title)}</h1>{sub}</div>{chips}</div>'
     )
 
 

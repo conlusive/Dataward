@@ -9,13 +9,12 @@ from jobmarket import dashboard_ui as ui
 
 status = ui.document("status.json")
 update = ui.document("last_update.json")
-tone, headline, detail = dd.health(status)
+_, headline, detail = dd.health(status)
 
 ui.header(
-    "Стан системи",
+    "Система · стан",
     "Чи здорові дані: цілі якості, перевірки, запуски пайплайну, скрапінг, і звідки все береться.",
-    eyebrow="Система",
-    pills=[theme.pill(f"станом на {dd.stamp(status['generated_at'])}"), theme.pill(headline, tone)],
+    pills=[theme.pill(f"станом на {dd.stamp(status['generated_at'])}")],
     domain="system",
 )
 

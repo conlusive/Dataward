@@ -15,9 +15,8 @@ from jobmarket import dashboard_ui as ui
 catalog = ui.catalog()
 if catalog is None:
     ui.header(
-        "Каталог вакансій",
+        "Вакансії · каталог",
         "Список вакансій з фільтрами за напрямком, рівнем, навичками й зарплатою.",
-        eyebrow="вакансії · каталог",
     )
     ui.no_catalog("Тут був би список вакансій з фільтрами.")
     st.stop()
@@ -101,14 +100,14 @@ with st.container(key="cat_filters"):
         label("Напрямок")
         st.multiselect(
             "Напрямок", options["cat_dirs"], key="cat_dirs",
-            placeholder="Усі напрямки", label_visibility="collapsed",
+            placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
             format_func=lambda name: f"{name} ({category_counts.get(name, 0)})",
         )  # fmt: skip
     with third:
         label("Навички")
         st.multiselect(
             "Навички", options["cat_skills"], key="cat_skills", placeholder="Будь-які навички",
-            label_visibility="collapsed",
+            label_visibility="collapsed", select_all=False,
         )  # fmt: skip
     with more_col:
         label("Додатково")
@@ -146,6 +145,7 @@ with st.container(key="cat_filters"):
     with popover:
         st.multiselect(
             "Місто", options["cat_cities"], key="cat_cities", placeholder="Будь-яке",
+            select_all=False,
             format_func=lambda name: f"{name} ({city_counts.get(name, 0)})",
         )  # fmt: skip
         st.selectbox(
@@ -230,10 +230,9 @@ active = [item[1:] for item in chosen if item[0]]
 
 with head:
     ui.header(
-        "Каталог вакансій",
+        "Вакансії · каталог",
         "Шукайте за посадою, навичкою, компанією чи містом і уточнюйте фільтрами. Клік по рядку "
         "відкриває вакансію.",
-        eyebrow="вакансії · каталог",
         domain="jobs",
     )
     ui.listing_note()

@@ -3,6 +3,7 @@ from html import escape
 
 import streamlit as st
 
+from jobmarket import dashboard_data as dd
 from jobmarket import dashboard_interview as iv
 from jobmarket import dashboard_mascot as mascot
 from jobmarket import dashboard_profile as pr
@@ -16,7 +17,10 @@ bank = ui.question_bank()
 questions = {q.id: q for q in bank}
 state = ui.pet_state(profile, TODAY)
 ranked = pr.rank_vacancies(catalog, profile) if catalog is not None else None
-in_bank = iv.skills_in_bank(bank)
+by_bank = iv.skills_in_bank(bank)
+in_bank = dd.alphabetical(by_bank)
+# the list is A to Z; a session of one skill still starts with the first skill of the bank
+first_skill = by_bank[0] if by_bank else ""
 
 SIZES = [5, 10, 15]
 SCOPES = ["Мої навички", "Що вчити", "Одна навичка", "Усі питання"]
@@ -27,9 +31,8 @@ LINES = {
 }  # fmt: skip
 
 ui.header(
-    "Практика",
+    "Розвиток · практика співбесід",
     "Тренажер до співбесід: питання, відповідь, чесна оцінка. Жабка радіє й росте разом із вами.",
-    eyebrow="розвиток / практика",
     domain="grow",
 )
 ui.show_flash()
@@ -40,7 +43,7 @@ def scope_skills(scope: str) -> set[str] | None:
     if scope == "Усі питання":
         return None
     if scope == "Одна навичка":
-        return {st.session_state.get("iv_skill", in_bank[0])}
+        return {st.session_state.get("iv_skill", first_skill)}
     if scope == "Мої навички":
         return set(profile.skills) & set(in_bank)
     if ranked is None or ranked.empty:
@@ -105,7 +108,9 @@ ui.section("Нова сесія")
 left, middle, right = st.columns([2, 3, 1])
 scope = left.radio("Звідки питання", SCOPES, key="iv_scope")
 if scope == "Одна навичка":
-    middle.selectbox("Навичка", in_bank, key="iv_skill")
+    middle.selectbox(
+        "Навичка", in_bank, key="iv_skill", index=dd.default_index(in_bank, first_skill)
+    )
 else:
     levels = middle.pills(
         "Рівень питань", list(iv.LEVELS), selection_mode="multi", key="iv_levels",

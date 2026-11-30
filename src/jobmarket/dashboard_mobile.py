@@ -1,10 +1,11 @@
-"""The sidebar on a phone: a drawer that starts closed.
+"""The sidebar: a drawer that starts closed on a phone, always open on a desktop.
 
 The app asks for an open sidebar (``initial_sidebar_state="expanded"``) because on a desktop the
-menu is part of the layout. On a phone Streamlit shows it as a drawer over the page, and an open
-drawer covers most of the screen. This script closes it once when the page loads on a narrow
-screen; the menu button in the header opens it again (the stylesheet shows that button only on a
-narrow screen).
+menu is part of the layout, and the stylesheet hides the buttons that would collapse it. On a phone
+Streamlit shows it as a drawer over the page, and an open drawer covers most of the screen. So this
+script closes the drawer when the page loads on a narrow screen or the window becomes narrow, and
+opens the sidebar whenever it is closed on a wide one: Streamlit closes the sidebar of a narrowed
+window and does not open it again, which would leave a desktop with no menu and no way to get it.
 """
 
 from typing import Final
@@ -16,14 +17,25 @@ _SCRIPT: Final = """
 (() => {
   if (window.__dwDrawer) return;  // once per page load, not at every rerun
   window.__dwDrawer = true;
-  let tries = 0;
-  const timer = setInterval(() => {
-    tries += 1;
-    const phone = matchMedia('(max-width: %(px)dpx)').matches;
-    const close = document.querySelector('[data-testid="stSidebarCollapseButton"] button');
-    if (phone && close) { close.click(); clearInterval(timer); }
-    else if (!phone || tries > 50) clearInterval(timer);  // wide screen, or the menu never came
-  }, 100);
+  const narrow = matchMedia('(max-width: %(px)dpx)');
+  const find = (query) => document.querySelector(query);
+  let closing = 0;  // how many more looks may close the drawer of a phone
+  const phoneStarts = () => { closing = narrow.matches ? 50 : 0; };
+  narrow.addEventListener('change', phoneStarts);
+  const visitorDecides = () => { closing = 0; };  // from here on, by touch or by keyboard
+  addEventListener('pointerdown', visitorDecides, true);
+  addEventListener('keydown', visitorDecides, true);
+  phoneStarts();
+  setInterval(() => {  // a button is in the page only while it has something to do
+    if (!narrow.matches) {
+      const expand = find('[data-testid="stExpandSidebarButton"]');
+      if (expand) expand.click();  // hidden by the stylesheet, but it still works
+    } else if (closing > 0) {
+      closing -= 1;  // Streamlit may open the drawer a moment after the page appears
+      const close = find('[data-testid="stSidebarCollapseButton"] button');
+      if (close) { close.click(); closing = 0; }
+    }
+  }, 200);
 })();
 """
 

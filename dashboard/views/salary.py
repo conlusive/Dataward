@@ -6,10 +6,9 @@ from jobmarket import dashboard_data as dd
 from jobmarket import dashboard_ui as ui
 
 ui.header(
-    "Зарплати",
+    "Аналітика · зарплати",
     "Скільки платять: калькулятор за моделлю, орієнтири опитування DOU, зарплати в вакансіях "
     "за навичками і скільки вакансія лишається відкритою.",
-    eyebrow="Аналітика · зарплати",
     domain="market",
 )
 
@@ -29,7 +28,7 @@ with calculator:
         st.info("Модель ще не навчена. Запустіть `make train`, і тут з'явиться калькулятор.")
     else:
         grid, info = loaded
-        roles = dd.ordered(grid["role"].tolist(), tuple(dd.ROLE_LABELS))
+        roles = dd.alphabetical(grid["role"].unique(), name=lambda v: dd.ROLE_LABELS.get(v, v))
         a, b = st.columns(2)
         role_choice = a.selectbox(
             "Роль", roles, key="calc_role", format_func=lambda v: dd.ROLE_LABELS.get(v, v),
@@ -112,9 +111,16 @@ with benchmarks:
         st.info("Замало відповідей для надійних орієнтирів.")
     else:
         left, right = st.columns(2)
-        role = left.selectbox("Роль", sorted(survey["role"].unique()), key="survey_role")
+        survey_roles = dd.alphabetical(
+            survey["role"].unique(), name=lambda v: dd.ROLE_LABELS.get(v, v)
+        )
+        role = left.selectbox(
+            "Роль", survey_roles, key="survey_role",
+            format_func=lambda value: dd.ROLE_LABELS.get(value, value),
+            index=dd.default_index(survey_roles, dd.CALC_DEFAULTS["role"]),
+        )  # fmt: skip
         in_role = survey[survey["role"] == role]
-        levels = sorted(in_role["seniority"].unique())
+        levels = dd.ordered(in_role["seniority"].tolist(), dd.LEVEL_ORDER)
         named = in_role[in_role["seniority"] != "unknown"]
         biggest = (
             (named if not named.empty else in_role)

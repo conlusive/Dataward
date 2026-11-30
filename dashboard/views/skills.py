@@ -5,10 +5,9 @@ from jobmarket import dashboard_data as dd
 from jobmarket import dashboard_ui as ui
 
 ui.header(
-    "Навички",
+    "Аналітика · навички",
     "Чого вимагають вакансії: рейтинг навичок, докладно про одну з них і стеки, "
     "які майже завжди йдуть разом.",
-    eyebrow="Аналітика · навички",
     domain="market",
 )
 
@@ -31,8 +30,9 @@ with ranking_tab:
         one, two, three = st.columns([2, 2, 1])
         query = one.text_input("Пошук навички", placeholder="наприклад, python", key="rank_query")
         groups = two.multiselect(
-            "Група", sorted(skills["category"].dropna().unique()), key="rank_groups"
-        )
+            "Група", dd.alphabetical(skills["category"].dropna().unique()), key="rank_groups",
+            placeholder="Усі групи", select_all=False,
+        )  # fmt: skip
         month = three.selectbox(
             "Місяць", months, format_func=lambda m: f"{m:%m.%Y}", key="rank_month"
         )
@@ -123,7 +123,9 @@ with ranking_tab:
 with skill_tab:
     if skill_tab.open:  # only the open tab is built: the others cost nothing
         ranked = dd.top_skills(demand, skills, month=dd.latest_month(demand), n=len(skills))
-        names = ranked["canonical"].tolist() or sorted(skills["canonical"])
+        names = dd.alphabetical(ranked["canonical"].tolist() or skills["canonical"])
+        if st.session_state.get("skill_name") not in names:  # the tab opens on the most asked one
+            st.session_state["skill_name"] = [*ranked["canonical"], *names][0]
         name = st.selectbox("Навичка", names, key="skill_name")
         skill_id = skills.loc[skills["canonical"] == name, "skill_id"].iloc[0]
         trend = dd.skill_trend(demand, skill_id)

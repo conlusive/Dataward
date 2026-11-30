@@ -128,9 +128,8 @@ def steps(
 
 catalog = ui.catalog()
 ui.header(
-    "Підбір за резюме",
+    "Вакансії · підбір за резюме",
     "Завантажте резюме, і відкриті вакансії стануть у порядку того, наскільки вони вам підходять.",
-    eyebrow="вакансії / резюме",
     domain="jobs",
 )
 if catalog is None:
@@ -167,8 +166,9 @@ with ui.card(
     "знайдені в резюме; приберіть зайві чи додайте ті, яких бракує.",
 ):
     st.multiselect(
-        "Ваші навички", list(dict.fromkeys([*known, *mine])), key="res_pick",
+        "Ваші навички", dd.alphabetical({*known, *mine}), key="res_pick",
         on_change=keep_picked, placeholder="Додайте навичку", label_visibility="collapsed",
+        select_all=False,
     )  # fmt: skip
     if 0 < len(mine) < pr.ENOUGH_SKILLS:
         st.warning(
@@ -254,7 +254,7 @@ with st.container(key="res_filters", border=True):
     with second:
         st.multiselect(
             ":material/category: Напрямок", directions, key="res_dirs",
-            placeholder="Усі напрямки",
+            placeholder="Усі напрямки", select_all=False,
         )  # fmt: skip
         if ask_direction:
             st.caption(":material/help: Що шукаєте? Найбільше вам підходять:")

@@ -7,9 +7,8 @@ from jobmarket import dashboard_ui as ui
 profile = ui.profile()
 
 ui.header(
-    "Збережені вакансії",
+    "Вакансії · збережені",
     "Куди ви відгукнулися і на якому етапі кожна: від «збережено» до оффера чи відмови.",
-    eyebrow="вакансії / збережені",
     domain="jobs",
 )
 ui.demo_notice()

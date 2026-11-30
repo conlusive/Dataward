@@ -7,9 +7,8 @@ from jobmarket import dashboard_theme as theme
 from jobmarket import dashboard_ui as ui
 
 ui.header(
-    "Ринок",
+    "Аналітика · ринок праці",
     "Скільки вакансій відкрито, скільки з'являється і зникає, в яких напрямках і для якого рівня.",
-    eyebrow="аналітика / ринок",
     domain="market",
 )
 
@@ -33,21 +32,21 @@ with st.container(border=True):
     with one:
         ui.html('<div class="dw-fl">Джерело</div>')
         sources = st.pills(
-            "Джерело", sorted(market["source"].unique()), selection_mode="multi",
+            "Джерело", dd.alphabetical(market["source"].unique()), selection_mode="multi",
             key="mk_sources", label_visibility="collapsed",
         )  # fmt: skip
     with two:
         ui.html('<div class="dw-fl">Рівень</div>')
         levels = st.pills(
-            "Рівень", sorted(market["seniority"].unique()), selection_mode="multi",
-            key="mk_levels", label_visibility="collapsed",
+            "Рівень", dd.ordered(market["seniority"].tolist(), dd.LEVEL_ORDER),
+            selection_mode="multi", key="mk_levels", label_visibility="collapsed",
             format_func=lambda name: level_names.get(name, name),
         )  # fmt: skip
     with three:
         ui.html('<div class="dw-fl">Напрямок</div>')
         categories = st.multiselect(
-            "Напрямок", sorted(market["category"].unique()), key="mk_cats",
-            placeholder="Усі напрямки", label_visibility="collapsed",
+            "Напрямок", dd.alphabetical(market["category"].unique()), key="mk_cats",
+            placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
         )  # fmt: skip
 
 chosen = [
@@ -119,20 +118,7 @@ with dynamics:
                 pick_metric, pick_split = st.columns(2)
                 metric = pick_metric.selectbox("Що рахувати", list(dd.METRICS), key="mk_metric")
                 split = pick_split.selectbox("Ділити за", list(dd.BREAKDOWNS), key="mk_split")
-                daily, order = dd.daily_breakdown(
-                    selected, dd.METRICS[metric], dd.BREAKDOWNS[split]
-                )
-                names, colours = charts.series_domain(order, keep_order=True)
-                ui.html(theme.legend(names, colours))
-                wide = daily.pivot_table(
-                    index="date", columns="series", values="value", fill_value=0
-                )
-                days = [f"{day:%d.%m}" for day in wide.index]
-                parts = [
-                    (n, c, wide[n].tolist() if n in wide else [0.0] * len(days))
-                    for n, c in zip(names, colours, strict=True)
-                ]
-                ui.html(dots.columns(days, parts, unit=metric.lower()))
+                ui.daily_ring(selected, metric, split)
 
         breakdown_panel()
         # the start of collection: every vacancy is "new" while the base fills (not news)

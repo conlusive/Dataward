@@ -29,7 +29,7 @@ vacancies = ui.catalog()
 ui.header(
     "Ринок праці IT·UA",
     "вакансії DOU і Djinni · навички · стеки · зарплати · оновлюється щодня",
-    eyebrow="dataward / головна",
+    display=True,
     typed=True,
 )
 
@@ -110,35 +110,26 @@ def breakdown_panel() -> None:
         "Вакансії по днях",
         ui.DAILY_NOTE,
     ):
-        left, middle, right = st.columns([1, 2, 2])
-        metric = middle.selectbox("Що рахувати", list(dd.METRICS), key="home_metric")
-        split = right.selectbox("Ділити за", list(dd.BREAKDOWNS), key="home_split")
-        daily, order = dd.daily_breakdown(market, dd.METRICS[metric], dd.BREAKDOWNS[split])
-        names, colours = charts.series_domain(order, keep_order=True)
-        left.markdown("")
-        ui.html(theme.legend(names, colours))
-        wide = daily.pivot_table(index="date", columns="series", values="value", fill_value=0)
-        days = [f"{day:%d.%m}" for day in wide.index]
-        parts = [
-            (name, colour, wide[name].tolist() if name in wide else [0.0] * len(days))
-            for name, colour in zip(names, colours, strict=True)
-        ]
-        ui.html(dots.columns(days, parts, unit=metric.lower()))
+        pick_metric, pick_split = st.columns(2)
+        metric = pick_metric.selectbox("Що рахувати", list(dd.METRICS), key="home_metric")
+        split = pick_split.selectbox("Ділити за", list(dd.BREAKDOWNS), key="home_split")
+        ui.daily_ring(market, metric, split)
 
 
-trend, shares = st.columns([3, 2])
-with trend:
-    breakdown_panel()
-SPLITS = {"Джерела": "source", "Рівні": "seniority", "Напрямки": "category"}
-with shares, ui.card("Структура ринку", "відкриті вакансії на останній день"):
-    chosen = st.radio(
-        "Розріз", list(SPLITS), horizontal=True, key="home_share", label_visibility="collapsed"
-    )  # one chart at a time: tabs would draw all three on every rerun
-    share = dd.latest_shares(market, SPLITS[chosen], top=4)
-    share_names, share_colours = charts.series_domain(share["label"].tolist(), keep_order=True)
-    share_parts = list(zip(share_names, share_colours, share["value"].tolist(), strict=True))
-    ui.html(dots.waffle(share_parts) + dots.key(share_parts))
-    ui.explain("100 крапок: кожна — один відсоток відкритих вакансій.")
+with st.container(key="home_now"):
+    trend, shares = st.columns([3, 2])
+    with trend:
+        breakdown_panel()
+    SPLITS = {"Джерела": "source", "Рівні": "seniority", "Напрямки": "category"}
+    with shares, ui.card("Структура ринку", "відкриті вакансії на останній день"):
+        chosen = st.radio(
+            "Розріз", list(SPLITS), horizontal=True, key="home_share", label_visibility="collapsed"
+        )  # one chart at a time: tabs would draw all three on every rerun
+        share = dd.latest_shares(market, SPLITS[chosen], top=4)
+        share_names, share_colours = charts.series_domain(share["label"].tolist(), keep_order=True)
+        share_parts = list(zip(share_names, share_colours, share["value"].tolist(), strict=True))
+        ui.html(dots.waffle(share_parts) + dots.key(share_parts))
+        ui.explain("100 крапок: кожна — один відсоток відкритих вакансій.")
 
 # ---- directions: the way into the catalog ---------------------------------------------------
 directions = dd.direction_stats(market, vacancies)

@@ -7,9 +7,8 @@ REPO = ui.REPO_URL
 DOCS = f"{REPO}/blob/main/docs"
 
 ui.header(
-    "Про проєкт",
+    "Система · про проєкт",
     "Що це за система, як вона працює і чому цифрам можна вірити.",
-    eyebrow="Система / про проєкт",
     domain="system",
 )
 

@@ -668,11 +668,35 @@ def test_company_counts_skip_unnamed_vacancies(vacancies: pd.DataFrame) -> None:
     assert counts["vacancies"].tolist() == [2, 1, 1, 1]
 
 
-def test_filter_options_are_most_frequent_first(vacancies: pd.DataFrame) -> None:
+def test_filter_options_are_alphabetical(vacancies: pd.DataFrame) -> None:
     assert dd.catalog_options(vacancies, "category") == [
-        "Python", "DevOps", "Java", "Product Manager", "QA",
+        "DevOps", "Java", "Product Manager", "Python", "QA",
     ]  # fmt: skip
-    assert dd.skill_options(vacancies) == ["Docker", "Python", "SQL", "Django", "Java"]
+    assert dd.skill_options(vacancies) == ["Django", "Docker", "Java", "Python", "SQL"]
+
+
+def test_names_are_ordered_a_to_z_then_the_ukrainian_alphabet_whatever_the_case() -> None:
+    names = ["яблуко", "qa", "Інженер", "DevOps", "Єнот", "Ґава", "Гора", "Йод", "Іван", "Їжак"]
+
+    assert dd.alphabetical([*names, ".NET", "android"]) == [
+        ".NET", "android", "DevOps", "qa",
+        "Гора", "Ґава", "Єнот", "Іван", "Інженер", "Їжак", "Йод", "яблуко",
+    ]  # fmt: skip
+
+
+def test_the_catch_all_names_close_the_list() -> None:
+    assert dd.alphabetical(["Python", "Other", "Дизайн", "Інше", "QA"]) == [
+        "Python", "QA", "Дизайн", "Other", "Інше",
+    ]  # fmt: skip
+
+
+def test_levels_are_offered_from_the_first_step_up_not_by_letter(vacancies: pd.DataFrame) -> None:
+    offered = dd.catalog_options(
+        vacancies.assign(seniority=["senior", "junior", "lead", "middle", "intern", ""]),
+        "seniority",
+    )
+
+    assert offered == ["intern", "junior", "middle", "senior", "lead"]
 
 
 def test_the_table_shows_readable_columns_with_the_salary_as_text_and_the_link_last(
@@ -930,4 +954,4 @@ def test_a_remote_country_is_filtered_as_the_country(vacancies: pd.DataFrame) ->
     moved = vacancies.assign(locations=["Poland (remote)", "Польща", "Київ", "", "", ""])
 
     assert _ids(dd.filter_catalog(moved, cities=["Польща"])) == ["v1", "v2"]
-    assert dd.city_options(moved) == ["Польща", "Київ"]
+    assert dd.city_options(moved) == ["Київ", "Польща"]

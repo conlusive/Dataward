@@ -16,6 +16,7 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402  (after the skip on purpose)
 
 from jobmarket import dashboard_data as dd  # noqa: E402
+from jobmarket import dashboard_interview as iv  # noqa: E402
 from jobmarket import dashboard_memory as memory  # noqa: E402
 from jobmarket import dashboard_profile as pr  # noqa: E402
 from jobmarket import dashboard_resume as dr  # noqa: E402
@@ -73,10 +74,10 @@ def _markdown(app: AppTest) -> str:
 
 
 @pytest.mark.parametrize("page", PAGES)
-def test_every_page_renders_with_a_title_and_without_an_error(export: Path, page: str) -> None:
+def test_every_page_renders_with_one_heading_and_without_an_error(export: Path, page: str) -> None:
     app = _run(page)
 
-    assert not app.error and '<h1 class="dw-title">' in _markdown(app)
+    assert not app.error and _markdown(app).count("<h1 ") == 1
 
 
 def test_the_app_starts_on_the_home_page(export: Path) -> None:
@@ -320,6 +321,13 @@ def test_a_vacancy_row_has_one_kind_of_fact_per_line() -> None:
 
 
 # ---- salary -----------------------------------------------------------------------------------
+def test_the_survey_starts_with_the_role_the_calculator_starts_with(export: Path) -> None:
+    app = _run("salary")
+
+    # not with whatever name happens to stand first in the alphabet
+    assert app.selectbox(key="survey_role").value == dd.CALC_DEFAULTS["role"]
+
+
 def test_the_salary_page_shows_the_survey_for_the_chosen_role(export: Path) -> None:
     app = _run("salary")
 
@@ -1065,6 +1073,14 @@ def test_practice_by_my_skills_asks_only_about_them(export: Path) -> None:
     assert 'class="dw-q-meta">Python · ' in _markdown(app)
 
 
+def test_practice_of_one_skill_starts_with_the_first_skill_of_the_bank(export: Path) -> None:
+    app = _run("practice")
+    app.radio(key="iv_scope").set_value("Одна навичка").run()
+
+    first = iv.skills_in_bank(iv.load_bank())[0]  # the list is A to Z, the choice is not
+    assert app.selectbox(key="iv_skill").value == first
+
+
 def test_practice_can_be_aimed_at_one_skill(export: Path) -> None:
     app = _run("practice")
     app.radio(key="iv_scope").set_value("Одна навичка").run()
@@ -1493,7 +1509,8 @@ def test_the_daily_card_speaks_plainly_on_both_pages(export: Path) -> None:
         html = _markdown(app)
 
         assert "Вакансії по днях" in html, page
-        assert "оберіть праворуч, що рахувати" in html, page  # the tip says what the card is
+        assert "оберіть над кільцем, що рахувати" in html, page  # the tip says what the card is
+        assert '<div class="dw-radial">' in html, page  # the month as a ring of days
         key = "home_metric" if page == "home" else "mk_metric"
         assert app.selectbox(key=key).label == "Що рахувати", page
 

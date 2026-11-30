@@ -29,18 +29,23 @@ def test_text_is_escaped_in_every_piece() -> None:
     nasty = '<script>alert("x")</script>'
 
     for html in (
-        t.pill(nasty), t.hero(nasty, nasty, nasty, [t.pill(nasty)]), t.section(nasty, 1),
+        t.pill(nasty), t.hero(nasty, nasty, [t.pill(nasty)]), t.section(nasty, 1),
         t.card_title(nasty, nasty),
     ):  # fmt: skip
         assert "<script>" not in html
 
 
-def test_the_hero_has_a_title_a_label_and_optional_chips() -> None:
-    plain = t.hero("Dataward", "Заголовок")
-    full = t.hero("Dataward", "Заголовок", "підзаголовок", [t.pill("ok", "ok")])
+def test_a_page_has_one_heading_and_optional_chips() -> None:
+    plain = t.hero("Вакансії · каталог")
+    full = t.hero("Вакансії · каталог", "підзаголовок", [t.pill("ok", "ok")])
 
-    assert '<h1 class="dw-title">Заголовок</h1>' in plain and "dw-pills" not in plain
+    assert plain.count("<h1") == 1 and '<h1 class="dw-page">Вакансії · каталог</h1>' in plain
+    assert plain.count("Вакансії") == 1 and "dw-pills" not in plain
     assert "підзаголовок" in full and "dw-pills" in full
+
+
+def test_the_home_heading_is_the_big_one() -> None:
+    assert '<h1 class="dw-title">Ринок</h1>' in t.hero("Ринок", display=True)
 
 
 def test_a_section_label_is_numbered_with_two_digits() -> None:
@@ -152,8 +157,8 @@ def test_the_typed_line_has_its_whole_text_for_readers() -> None:
 
 
 def test_a_hero_can_type_its_subtitle() -> None:
-    assert "dw-typed" in t.hero("a", "b", "line", typed_subtitle=True)
-    assert "dw-typed" not in t.hero("a", "b", "line")
+    assert "dw-typed" in t.hero("a", "line", typed_subtitle=True)
+    assert "dw-typed" not in t.hero("a", "line")
 
 
 def test_a_direction_tile_shows_its_share_and_skills_and_is_escaped() -> None:
@@ -498,3 +503,27 @@ def test_the_fit_block_escapes_the_skills_and_counts_the_ones_over_the_limit() -
 
     assert "<b>40%</b>" in html and "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html
     assert "+2" in html and f"s{t.FIT_CHIPS + 1}" not in html
+
+
+def test_a_flow_dot_is_one_round_size_however_narrow_the_screen() -> None:
+    rule = re.search(r"\.dw-flow-side i \{[^}]*\}", t.css())
+    side = re.search(r"\.dw-flow-side \{[^}]*\}", t.css())
+
+    assert rule is not None and side is not None
+    assert "var(--dw-n)" in rule.group() and "aspect-ratio: 1" in rule.group()
+    assert "flex: none" in rule.group()  # no dot shrinks on its own
+    assert "align-items: center" in side.group()  # a stretched dot turns into an oval
+    assert len(re.findall(r"\.dw-flow-side i \{", t.css())) == 1
+
+
+def test_a_long_page_link_wraps_instead_of_being_cut_off() -> None:
+    rule = re.search(r'\[data-testid="stPageLink"\] a span:has\(p\)[^{]*\{[^}]*\}', t.css())
+
+    assert rule is not None and "white-space: normal" in rule.group()
+
+
+def test_a_ring_of_days_does_not_touch_the_bottom_of_its_card() -> None:
+    # Streamlit pulls the end of a markdown block up by 1rem; the ring is the last one in its card
+    rule = re.search(r"\.dw-radial \{[^}]*\}", t.css())
+
+    assert rule and "padding-bottom: 1rem" in rule.group()

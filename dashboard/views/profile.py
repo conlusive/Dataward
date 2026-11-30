@@ -14,7 +14,7 @@ TODAY = date.today()
 profile = ui.profile()
 catalog = ui.catalog()
 market = ui.table("fct_market_daily")
-skill_names = sorted(ui.table("dim_skill")["canonical"].dropna().unique())
+skill_names = dd.alphabetical(ui.table("dim_skill")["canonical"].dropna().unique())
 state = ui.pet_state(profile, TODAY)
 info, stage = state["level"], state["stage"]
 
@@ -23,10 +23,9 @@ readiness = pr.readiness(ranked) if ranked is not None and profile.known() else 
 plan = pr.learning_plan(ranked, profile.known(), top=1) if ranked is not None else None
 
 ui.header(
-    f"Профіль{': ' + profile.name if profile.name else ''}",
+    f"Розвиток · профіль{': ' + profile.name if profile.name else ''}",
     "Ваша жабка росте разом із вами: відповідайте на питання, проходьте матеріали, шукайте "
     "вакансії. Усе лежить у файлі на цьому комп'ютері.",
-    eyebrow="розвиток / профіль",
     domain="grow",
 )
 ui.demo_notice()
@@ -85,7 +84,7 @@ st.caption(
 
 # ---- settings --------------------------------------------------------------------------------
 ui.section("Налаштування профілю")
-categories = ["", *sorted(market["category"].dropna().unique())]
+categories = ["", *dd.alphabetical(market["category"].dropna().unique())]
 with st.form("profile_form"):
     one, two = st.columns(2)
     name = one.text_input("Ім'я (необов'язково)", value=profile.name, key="pf_name")
@@ -107,12 +106,12 @@ with st.form("profile_form"):
     know = st.multiselect(
         "Що я вмію", skill_names, key="pf_know",
         default=[s for s in sorted(profile.known()) if s in skill_names],
-        placeholder="Оберіть навички, які ви справді вмієте",
+        placeholder="Оберіть навички, які ви справді вмієте", select_all=False,
     )  # fmt: skip
     learning = st.multiselect(
         "Що вчу зараз", skill_names, key="pf_learning",
         default=[s for s in sorted(profile.learning()) if s in skill_names],
-        placeholder="Те, що вчите просто зараз",
+        placeholder="Те, що вчите просто зараз", select_all=False,
     )  # fmt: skip
     submitted = st.form_submit_button("Зберегти профіль")
 if submitted:

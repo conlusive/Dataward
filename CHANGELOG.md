@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Changed (the look and the figures)
+- **Vacancies by day** is a ring of the last 30 days instead of columns: it keeps its shape at any window
+  width. The older days stay in the table of "Ринок праці".
+- **One heading per page**; the big title that repeated the label above it is gone.
+- **No coloured stripes** on the left edge of cards and notes.
+- **Lists in filters** are in the order of the alphabet, without "Select all"; the roles of the salary
+  survey are shown in Ukrainian.
+
+### Fixed (narrow windows)
+- The sidebar no longer disappears for good after a desktop window is narrowed and widened again.
+- The dots of "Нові й закриті за днями" stay round on a phone instead of being squeezed into ovals.
+- The link to the resume page in the catalog wraps on a phone instead of being cut off.
+- "Стан системи" no longer shows the health status twice.
+
 ### Added (the resume stays and the page asks)
 - The resume **survives a reload**: its skill names and the page's choices are kept in a cookie of that
   browser for 30 days. The file and its text are never kept; the toggle "Пам’ятати на цьому пристрої" (on

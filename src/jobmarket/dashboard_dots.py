@@ -1,4 +1,4 @@
-"""Dot-matrix figures: a ring, columns, a waffle and a spark line, all made of dots.
+"""Dot-matrix figures: rings, a waffle, a balance and a spark line, all made of dots.
 
 Plain SVG strings, no chart library: they draw at once and need no script. A dot is a unit you can
 count, so each figure says what one dot stands for in its accessible label and its tooltips. The
@@ -12,7 +12,8 @@ from html import escape
 
 from jobmarket import dashboard_theme as t
 
-REST = "var(--dot-rest)"  # a dot that is not lit: the track of a ring, the empty cells of a column
+REST = "var(--dot-rest)"  # a dot that is not lit: the track of a ring, the empty rest of a spoke
+DAYS_SHOWN = 30  # a ring of days holds a month: more spokes would be too thin to point at
 
 
 def _svg(width: float, height: float, body: str, label: str, *, cls: str = "") -> str:
@@ -50,66 +51,128 @@ def ring(ratio: float, caption: str, *, colour: str = t.ACCENT, dots: int = 36) 
     return _svg(100, 100, "".join(body), f"{caption}: {percent}", cls="dw-dot-ring")
 
 
-def columns(
+def _polar(centre: float, radius: float, degrees: float) -> tuple[float, float]:
+    """A point on a circle; 0 degrees is 12 o'clock and the angle grows clockwise."""
+    angle = math.radians(degrees - 90)
+    return centre + radius * math.cos(angle), centre + radius * math.sin(angle)
+
+
+def _sector(centre: float, inner: float, outer: float, start: float, end: float) -> str:
+    """The slice of a ring between two angles: the area that answers a pointer or a finger."""
+    a, b = _polar(centre, outer, start), _polar(centre, outer, end)
+    c, d = _polar(centre, inner, end), _polar(centre, inner, start)
+    return (
+        f'<path class="dw-hit" d="M{a[0]:.1f} {a[1]:.1f} A{outer:g} {outer:g} 0 0 1 '
+        f"{b[0]:.1f} {b[1]:.1f} L{c[0]:.1f} {c[1]:.1f} A{inner:g} {inner:g} 0 0 0 "
+        f'{d[0]:.1f} {d[1]:.1f} Z"/>'
+    )
+
+
+def days_ring(
     labels: Sequence[str],
     parts: Sequence[tuple[str, str, Sequence[float]]],
     *,
-    rows: int = 12,
+    rows: int = 9,
+    caption: str = "",
     unit: str = "",
 ) -> str:
-    """Stacked columns of dots, one column per label (a day): the taller, the more.
+    """The last month as a ring, one spoke of dots per day: the longer the spoke, the more.
 
-    ``parts`` are (name, colour, values per label), drawn from the bottom in that order. A column
-    has at most ``rows`` dots; the tallest total fills them all and the others are scaled to it, so
-    a dot stands for the same amount everywhere. Each part of a column gets at least one dot when
-    it is not zero, so nothing that exists disappears.
+    ``parts`` are (name, colour, values per label), drawn from the centre out in that order. A
+    spoke has at most ``rows`` dots; the busiest day fills them all and the others are scaled to
+    it, so a dot stands for the same amount everywhere. A dot never stands for less than one, so
+    a busiest day below ``rows`` gets a shorter spoke. A part that is not zero keeps one dot.
+    Days run clockwise and the latest always stands just left of 12 o'clock. The centre shows the
+    latest day, or the one pointed at (CSS only), over ``caption`` (what is counted); the key
+    beside splits the latest day. ``unit`` names what one dot stands for.
     """
+    labels = labels[-DAYS_SHOWN:]
+    series = [
+        (name, colour, [float(v) for v in values][-DAYS_SHOWN:]) for name, colour, values in parts
+    ]
     count = len(labels)
-    totals = [sum(float(values[i]) for _, _, values in parts) for i in range(count)]
+    totals = [sum(values[i] for _, _, values in series) for i in range(count)]
     top = max(totals, default=0.0)
     if count == 0 or top <= 0:
-        return _svg(100, 20, "", "немає даних", cls="dw-dot-cols")
-    per_dot = top / rows
-    step = 9.0  # between the dots of a column
-    gap = max(26.0, min(34.0, 300 / count))  # wide enough for a number over every column
-    top_pad, foot = 22.0, 14.0  # room for the totals and the key above, the days below
-    width, height = (count - 1) * gap + 30, rows * step + top_pad + foot
-    every = max(1, -(-count // 14))  # a label on every column while they fit, else every n-th
-    body = [
-        '<text class="dw-dot-axis" x="0" y="6" font-size="5.5">одна крапка ≈ '
-        + f"{per_dot:,.0f}".replace(",", "\u00a0")
-        + (f" {escape(unit)}" if unit else "")
-        + "</text>"
-    ]
-    for i, label in enumerate(labels):
-        x = 15 + i * gap
-        values_here = [float(values[i]) for _, _, values in parts]
+        return '<div class="dw-radial"><div class="dw-radial-note">немає даних</div></div>'
+
+    def figure(value: float) -> str:
+        return f"{value:,.0f}".replace(",", "\u00a0")
+
+    per_dot = max(top / rows, 1.0)
+    centre, inner, reach, edge = 116.0, 52.0, 45.0, 108.0
+    step = reach / max(rows - 1, 1)  # between the dots of a spoke
+    size = round(min(2.4, step * 0.43), 2)
+    gap = 26.0  # degrees left open at the top: where the month ends and begins
+    slots = max(count, 14)  # a few days stay thin spokes instead of spreading around the circle
+    width = (360 - gap) / slots
+    every = max(1, -(-count // 8))  # a date under every n-th spoke, counted back from the latest
+    body: list[str] = []
+    for slot in range(slots):
+        angle = gap / 2 + (slot + 0.5) * width
+        i = slot - (slots - count)
+        if i < 0:  # no data that long ago: the empty spoke keeps the ring whole
+            body.extend(
+                _dot(*_polar(centre, inner + k * step, angle), 0.9, REST) for k in range(rows)
+            )
+            continue
+        values_here = [values[i] for _, _, values in series]
         counts = [max(1, round(v / per_dot)) if v > 0 else 0 for v in values_here]
         while sum(counts) > rows:  # "at least one dot" may overshoot: the biggest part gives way
             counts[counts.index(max(counts))] -= 1
-        base = height - foot - 4
+        tip = [f"{labels[i]} · разом {figure(totals[i])}"]
+        tip += [
+            f"{name}: {figure(v)}"
+            for (name, _, _), v in zip(series, values_here, strict=True)
+            if v > 0
+        ]
+        spoke = [
+            "<title>" + "&#10;".join(escape(line) for line in tip) + "</title>",
+            _sector(centre, inner - 4, edge + 7, angle - width / 2, angle + width / 2),
+        ]
         used = 0
-        for (name, colour, _), value, dots in zip(parts, values_here, counts, strict=True):
-            tip = f"{label} · {name}: {value:,.0f}".replace(",", "\u00a0") + (
-                f" {unit}" if unit else ""
-            )
-            for k in range(dots):
-                body.append(_dot(x, base - (used + k) * step, 3.2, colour, tip, index=i))
+        for (_, colour, _), dots in zip(series, counts, strict=True):
+            for k in range(used, used + dots):
+                spoke.append(_dot(*_polar(centre, inner + k * step, angle), size, colour, index=i))
             used += dots
-        for k in range(used, rows):  # the unlit rest of the column, so the grid reads as a grid
-            body.append(_dot(x, base - k * step, 1.2, REST))
-        if i % every == 0 or i == count - 1:
-            total = f"{totals[i]:,.0f}".replace(",", "\u00a0")
-            body.append(  # the number itself over the column: dots are for shape, this is the fact
-                f'<text class="dw-num" x="{x:.1f}" y="{base - used * step - 1:.1f}" '
-                f'font-size="7" text-anchor="middle">{total}</text>'
-            )
+        spoke.extend(
+            _dot(*_polar(centre, inner + k * step, angle), 0.9, REST) for k in range(used, rows)
+        )
+        spoke.append(
+            f'<g class="dw-day-info"><text class="dw-num" x="{centre:g}" y="{centre:g}" '
+            f'font-size="22" text-anchor="middle">{figure(totals[i])}</text>'
+            f'<text class="dw-dot-axis" x="{centre:g}" y="{centre + 14:g}" font-size="9" '
+            f'text-anchor="middle">{escape(labels[i])}</text></g>'
+        )
+        last = " dw-day-last" if i == count - 1 else ""
+        body.append(f'<g class="dw-day{last}">{"".join(spoke)}</g>')
+        if (count - 1 - i) % every == 0:
+            x, y = _polar(centre, edge, angle)
             body.append(
-                f'<text class="dw-dot-axis" x="{x:.1f}" y="{height - 2:g}" font-size="5.5" '
-                f'text-anchor="middle">{escape(label)}</text>'
+                f'<text class="dw-dot-axis dw-day-tick" x="{x:.1f}" y="{y + 2.5:.1f}" '
+                f'font-size="7" text-anchor="middle">{escape(labels[i])}</text>'
             )
-    summary = f"стовпчики з крапок, одна крапка ≈ {per_dot:,.0f}".replace(",", "\u00a0")
-    return _svg(width, height, "".join(body), f"{summary} {unit}".strip(), cls="dw-dot-cols")
+    if caption:
+        body.append(
+            f'<text class="dw-dot-axis" x="{centre:g}" y="{centre + 25:g}" font-size="7" '
+            f'text-anchor="middle">{escape(caption)}</text>'
+        )
+    # worded so that the unit (a genitive plural) agrees with any number
+    note = f"{unit} на крапку ≈ {figure(per_dot)}".lstrip()
+    svg = _svg(
+        232,
+        232,
+        "".join(body),
+        f"дні {labels[0]} – {labels[-1]} кільцем, {note}",
+        cls="dw-dot-radial",
+    )
+    latest = [(name, colour, values[-1]) for name, colour, values in series]
+    return (
+        f'<div class="dw-radial"><div class="dw-radial-fig">{svg}'
+        f'<div class="dw-radial-note">{escape(note)}</div></div>'
+        f'<div class="dw-radial-key"><div class="dw-radial-day">{escape(labels[-1])} · '
+        f"останній день</div>{key(latest)}</div></div>"
+    )
 
 
 def balance(
@@ -205,7 +268,8 @@ def flow(
         )
     note = f"одна крапка ≈ {per_dot:,.0f}".replace(",", "\u00a0")
     return (
-        f'<div class="dw-flow" role="img" aria-label="нові та закриті за днями, {escape(note)}">'
+        f'<div class="dw-flow" style="--dw-n:{max_dots}" role="img" '
+        f'aria-label="нові та закриті за днями, {escape(note)}">'
         f'<div class="dw-flow-head"><span></span><em>закриті</em><span></span><em>нові</em></div>'
         f'{"".join(rows)}<div class="dw-flow-note">{escape(note)}</div></div>'
     )

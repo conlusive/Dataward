@@ -17,7 +17,7 @@ on the "about the data" page.
 Thirteen pages in a sidebar under the pixel logo, with plain names and **no group headings**: a gap
 separates the groups (Головна / Вакансії, Підбір за резюме, Вакансії для мене, Збережені вакансії / План
 навчання, Практика співбесід / Ринок праці, Навички у вакансіях, Зарплати / Стан системи, Про проєкт; the
-public site has eight of them). The sidebar is part of the layout and cannot be collapsed; **the menu scrolls on its own
+public site has eight of them). On a desktop the sidebar is part of the layout and cannot be collapsed; **the menu scrolls on its own
 and the avatar stays pinned below it**, so no page is out of reach on a short window. **You are the
 avatar at its foot** (the frog in a frame, a name, a level bar): the whole card opens the profile, so
 there is no "Мій профіль" in the menu (the page exists; its menu link is hidden). The open page is a
@@ -26,7 +26,7 @@ topic into views. Filters live on the page, in a bar above the list, never in th
 
 | Page | Tabs | Shows | Reads |
 |---|---|---|---|
-| Головна | - | a header with a typed line; four bracketed figures; **Сьогодні**: up to three things to do now (coloured by where they lead) and two rings, the daily goal and readiness; **Ринок зараз**: the breakdown panel (thin stacked bars per day) beside a ring of the market that you switch between source, level and direction; the four biggest **directions** as tiles with a button that opens their vacancies; the top-10 skills and what changed; the three freshest vacancies (with a catalog); **Конвеєр даних**: the health chip, the last runs as squares, when the data was exported, DQ checks passed, SLOs kept, rows in silver | `fct_market_daily`, `fct_skill_demand_monthly`, `dim_skill`, `status.json`, `last_update.json`, the catalog |
+| Головна | - | a header with a typed line; four bracketed figures; **Сьогодні**: up to three things to do now (coloured by where they lead) and two rings, the daily goal and readiness; **Ринок зараз**: the vacancies by day as a ring beside a figure of the market that you switch between source, level and direction; the four biggest **directions** as tiles with a button that opens their vacancies; the top-10 skills and what changed; the three freshest vacancies (with a catalog); **Конвеєр даних**: the health chip, the last runs as squares, when the data was exported, DQ checks passed, SLOs kept, rows in silver | `fct_market_daily`, `fct_skill_demand_monthly`, `dim_skill`, `status.json`, `last_update.json`, the catalog |
 | Каталог | Вакансії / Що вимагають / Компанії | **the vacancies themselves**: a filter bar (search, direction, skills, level and source as pills, and a "Ще фільтри" popover with city, years of experience, all/any skills, only open, only with a salary, remote, minimum salary, when it appeared; the popover title counts what is changed), the set filters as chips that a click removes, four tiles describing the selection, a **list with the vacancy already open beside it** (rows on the left, 15 a page with a pager, each row two lines: title, then company, level, salary and fit; the first vacancy is open at once and a click on a row opens another; no table to click into), the open vacancy's card with the market comparison and a save button, "save the whole page" (all skills, required ones marked, dates, both links when it is on both sites), what the selection asks for, which companies hire, a CSV download (see "Search, order and the resume") | `fct_vacancy_catalog` |
 | Підбір за резюме | - | upload a resume (PDF, DOCX or TXT): three steps with the open questions, the skills found in it (editable), a search, filters for direction, level, remote and how good the fit must be, how many vacancies fit and fit partly, the skills most often missing (a click adds one), and the vacancy list ordered by match with the open card; a reload keeps the skills and the choices | the catalog, the uploaded file, the visitor's cookie |
 | Для мене | - | the open vacancies that suit your target, ranked by how well your skills cover them (a required skill counts twice), with what you have and what is missing, a readiness figure, a minimum-match slider and a card with a save button | the catalog, the profile |
@@ -34,7 +34,7 @@ topic into views. Filters live on the page, in a bar above the list, never in th
 | Профіль (the avatar) | - | **your frog**, its level and experience, the streak, a 20-week **activity grid**, what to do next, achievements, and the settings: skills you know and learn, a target (direction, level, minimum salary, remote), a daily goal | the profile file, `dim_skill`, `fct_market_daily` |
 | Навчання | - | skills you are learning with their progress, the plan ("what completes the most vacancies") and **learning resources** for any skill, with a "finished" tick | the profile, the catalog, `learning_resources.yaml` |
 | Практика | - | the interview trainer: a session of questions with a reacting frog, and your progress by skill | the profile, `interview_questions.yaml` |
-| Ринок | Динаміка / Категорії / Рівні / Таблиця | the same tiles for the filtered slice (source, category, level), a line per source, new vs closed per day, ranked bars, and the rows as a table with a CSV download | `fct_market_daily` |
+| Ринок | Динаміка / Категорії / Рівні / Таблиця | the same tiles for the filtered slice (source, category, level), the ring of the days, new vs closed per day, ranked bars, and the rows as a table with a CSV download | `fct_market_daily` |
 | Навички | Рейтинг / Навичка / Стеки | a searchable, sortable ranking (share, how often a hard requirement, change against the previous month in percentage points, declared salary) with a CSV download; one skill with its trend, salary and related skills; the stack clusters and a graph of one of them | demand, `dim_skill`, `fct_skill_pairs`, `fct_salary_by_skill`, `skill_clusters` |
 | Зарплати | Калькулятор / Орієнтири DOU / За навичками / Тривалість вакансій | the model's p10-p50-p90 for a profile; the survey's median by year with its p25-p75 band; declared salaries by skill; how long a vacancy stays open | `salary_model_grid` (optional), `fct_salary_survey`, `fct_salary_by_skill`, `fct_vacancy_lifetime` |
 | Стан системи | Стан / Перевірки / Скрапінг / Про дані | health in one line, SLOs, recent runs, quality checks, scraping errors, volumes, the export's time and tables, sources and limitations | `status.json`, `last_update.json` |
@@ -197,6 +197,11 @@ active ones are listed as tags (`Джерело: dou`), a quiet "фільтри 
 what is shown ("57 з 462") and a reset button. The catalog's default "only open" is itself a filter, so it
 is shown as a tag too.
 
+**The options of a list are in the order of the alphabet** (`dd.alphabetical`: A to Z, then А to Я,
+"Інші" last), not by how many vacancies each has; levels keep their own order (intern to lead), and the
+skills to learn keep their order of priority. There is no "Select all" row: nothing chosen already means
+all.
+
 ## The look
 
 "Soft signal" (`dashboard_theme.py`, `dashboard_dots.py`, `.streamlit/config.toml`), after the owner's two
@@ -216,11 +221,16 @@ references: a three-colour study (powder blue and two violets) and a dot-matrix 
 - **Type**: one grotesque (Inter), weight 800 and tight tracking in titles; labels are small capitals with
   wide tracking; **numbers are made of dots** (the Doto face, Latin only, so Cyrillic falls back).
 - **Sections number themselves** (`01`, `02`, a CSS counter), under a hairline rule.
+- **A page has one heading** ("Вакансії · каталог", `ui.header`), a small label in the accent that says
+  the group and the page; only the home page has a big title. No card or note wears a coloured stripe on
+  its left edge.
 - **Figures made of dots** (plain SVG, no chart library, each dot a unit you can count): a ring of dots for
-  a share, stacked **columns of dots** for a metric per day (the tallest column fills the grid, so a dot
-  means the same amount everywhere; the total stands over every column, the day under it, and the figure
-  says what one dot is worth), a **waffle of 100 dots** for parts of a whole with a key (name, share,
-  value). Tooltips carry the
+  a share; a **ring of days** for a metric per day (`days_ring`: the last 30 days, one spoke a day,
+  clockwise, the busiest day fills its spoke, so a dot means the same amount everywhere; the centre
+  shows the latest day or the one pointed at, by CSS only, and the figure says what one dot is worth); a
+  **waffle of 100 dots** for parts of a whole with a key (name, share, value). The ring keeps its shape
+  at any width, and the two cards of the home page go one under the other when the window is narrow. In
+  the new-and-closed chart every dot is one round size, smaller on a narrow screen. Tooltips carry the
   real numbers; a part that exists never rounds to no dot. The Altair charts on the other pages use the
   same four colours, relatives of the study that passed the palette validator on the card (the three
   originals are too pale or too dark to be marks).
@@ -405,6 +415,11 @@ export yourself), then on Render: New > Blueprint > this repository.
 
 - **The sidebar is one fixed width, about 300 px, and cannot be dragged** (its resize handle is hidden on a
   desktop). The items are close together (a 1.75 rem row), and the groups are separated by a small gap.
+- **A window that changes width** (`dashboard_mobile.py`): Streamlit closes the sidebar of a narrowed
+  window and leaves it closed when the window is widened again, where our stylesheet hides the button
+  that would open it. The script watches the width: above 768 px it opens a closed sidebar, and a window
+  that becomes narrow starts with the drawer closed, as a phone does. The state is read from which of
+  Streamlit's two buttons is in the page (the sidebar has no attribute for it).
 - **A phone in the manner of GitHub's**: the same look as on a desktop, only closer together (the closing
   block of the stylesheet): a root size of 15 px (every size is in rem, so one value shrinks all), 12 px
   corners instead of 22, a 0.75 rem gutter, tighter gaps between blocks and a slim top bar. Tap targets stay

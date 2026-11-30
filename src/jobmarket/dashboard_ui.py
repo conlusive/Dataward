@@ -16,7 +16,9 @@ from streamlit.runtime.memory_uploaded_file_manager import MemoryUploadedFileMan
 from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
 from streamlit.runtime.uploaded_file_manager import UploadedFile
 
+from jobmarket import dashboard_charts as charts
 from jobmarket import dashboard_data as dd
+from jobmarket import dashboard_dots as dots
 from jobmarket import dashboard_icon as dic
 from jobmarket import dashboard_interview as iv
 from jobmarket import dashboard_keys as dk
@@ -94,14 +96,14 @@ def header(
     title: str,
     subtitle: str = "",
     *,
-    eyebrow: str = "Dataward",
     pills: list[str] | None = None,
+    display: bool = False,
     typed: bool = False,
     domain: str | None = None,
 ) -> None:
-    """The page title: an <h1> with a small label above it and status chips on the right."""
+    """The page's <h1> with a line under it and status chips on the right."""
     st.markdown(
-        theme.hero(eyebrow, title, subtitle, pills, typed_subtitle=typed, domain=domain),
+        theme.hero(title, subtitle, pills, display=display, typed_subtitle=typed, domain=domain),
         unsafe_allow_html=True,
     )
 
@@ -366,10 +368,25 @@ def no_catalog(subject: str) -> None:
 
 
 DAILY_NOTE = (  # one explanation for the "vacancies by day" card on the home and the market page
-    "Скільки вакансій було кожного дня. Один стовпчик — один день, число над ним — разом за день. "
-    "Кольори — з яких частин воно складається: оберіть праворуч, що рахувати (відкриті, нові чи "
-    "закриті) і за чим ділити (джерело, рівень чи напрямок)."
+    "Скільки вакансій було кожного дня за останній місяць. Кожен промінь — один день, дні йдуть "
+    "за годинниковою стрілкою, найновіший — зліва біля верху; чим довший промінь, тим більше. "
+    "Наведіть на промінь (на телефоні торкніться), щоб побачити день у центрі. Кольори — з яких "
+    "частин складається число: оберіть над кільцем, що рахувати (відкриті, нові чи закриті) і "
+    "за чим ділити (джерело, рівень чи напрямок). Поруч — поділ за останній день."
 )
+
+
+def daily_ring(market: pd.DataFrame, metric: str, split: str) -> None:
+    """One metric of the market day by day as a ring of dots, split by ``split``."""
+    daily, order = dd.daily_breakdown(market, dd.METRICS[metric], dd.BREAKDOWNS[split])
+    names, colours = charts.series_domain(order, keep_order=True)
+    wide = daily.pivot_table(index="date", columns="series", values="value", fill_value=0)
+    days = [f"{day:%d.%m}" for day in wide.index]
+    parts = [
+        (name, colour, wide[name].tolist() if name in wide else [0.0] * len(days))
+        for name, colour in zip(names, colours, strict=True)
+    ]
+    html(dots.days_ring(days, parts, caption=metric.lower(), unit="вакансій"))
 
 
 def explain(text: str, label: str = "Як читати") -> None:

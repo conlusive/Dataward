@@ -9,7 +9,7 @@ import json
 import os
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -157,6 +157,25 @@ def ordered(values: Sequence[str], order: Sequence[str] = ()) -> list[str]:
     """``values`` without repeats: those named in ``order`` first (in that order), then the rest."""
     present = list(dict.fromkeys(values))
     return [v for v in order if v in present] + sorted(v for v in present if v not in order)
+
+
+UK_ALPHABET = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"
+# Unicode puts є, і, ї and ґ outside the alphabet: give every letter its place in one run
+_UK_ORDER = str.maketrans(UK_ALPHABET, "".join(chr(0x430 + i) for i in range(len(UK_ALPHABET))))
+CATCH_ALL = frozenset({"Other", "Інші", "Інше", "Інша роль"})  # "everything else" closes a list
+
+
+def alphabetical(values: Iterable[str], *, name: Callable[[str], str] = str) -> list[str]:
+    """``values`` A to Z, then А to Я, ignoring case; the catch-all names go last.
+
+    ``name`` gives the text a value is shown as, when that is not the value itself.
+    """
+
+    def place(value: str) -> tuple[bool, str]:
+        shown = name(value)
+        return shown in CATCH_ALL, shown.casefold().translate(_UK_ORDER)
+
+    return sorted(values, key=place)
 
 
 def default_index(options: Sequence[str], wanted: str) -> int:
@@ -763,9 +782,8 @@ def city_counts(catalog: pd.DataFrame) -> Counter[str]:
 
 
 def city_options(catalog: pd.DataFrame) -> list[str]:
-    """Every place named, the most frequent first."""
-    counts = city_counts(catalog)
-    return [name for name, _ in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+    """Every place named, in alphabetical order."""
+    return alphabetical(city_counts(catalog))
 
 
 def salary_label(low: float | None, high: float | None) -> str:
@@ -800,15 +818,19 @@ def company_counts(catalog: pd.DataFrame, *, top: int = 15) -> pd.DataFrame:
 
 
 def catalog_options(catalog: pd.DataFrame, column: str) -> list[str]:
-    """The values of a column to offer in a filter, most frequent first (blank ones left out)."""
-    counts = catalog[column].replace("", pd.NA).dropna().value_counts()
-    ordered = sorted(counts.items(), key=lambda item: (-int(item[1]), str(item[0])))
-    return [str(value) for value, _ in ordered]
+    """The values of a column to offer in a filter (blank ones left out).
+
+    Alphabetical, except the levels: those go from the first step up.
+    """
+    values = [str(value) for value in catalog[column].replace("", pd.NA).dropna().unique()]
+    if column == "seniority":
+        return ordered(values, LEVEL_ORDER)
+    return alphabetical(values)
 
 
 def skill_options(catalog: pd.DataFrame) -> list[str]:
-    """Every skill that occurs in the catalog, most frequent first."""
-    return [str(name) for name in skill_counts(catalog, top=10_000)["skill"]]
+    """Every skill that occurs in the catalog, in alphabetical order."""
+    return alphabetical(str(name) for name in catalog["skills"].explode().dropna().unique())
 
 
 TABLE_SKILLS = 6  # skills named in a row of the table; the card shows all of them
