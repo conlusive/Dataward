@@ -121,20 +121,24 @@ def sync_from_environment(directory: Path) -> int | None:
 
 
 def keep_fresh(
-    directory: Path, every: float = REFRESH_SECONDS, first_after: float = FIRST_REFRESH_SECONDS
+    directory: Path,
+    every: float = REFRESH_SECONDS,
+    first_after: float = FIRST_REFRESH_SECONDS,
+    stop: threading.Event | None = None,
 ) -> threading.Thread | None:
     """Refresh the data ``first_after`` seconds from now, then every ``every`` seconds.
 
     Runs in a background thread (``None``: no URL set). The first refresh is not immediate: the
     image already holds the export of its build, and the first visitors should have the CPU.
+    Setting ``stop`` ends the thread; the server never does, its thread lives as long as it does.
     """
     if not os.environ.get(URL_ENV):
         return None
-    stop = threading.Event()
+    halt = threading.Event() if stop is None else stop
 
     def loop() -> None:
         wait = first_after
-        while not stop.wait(wait):
+        while not halt.wait(wait):
             sync_from_environment(directory)
             wait = every
 

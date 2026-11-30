@@ -1,6 +1,8 @@
 import io
 import json
 import tarfile
+import threading
+from collections.abc import Generator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -26,6 +28,17 @@ def _manifest(*tables: str) -> bytes:
     return json.dumps(
         {"exported_at": "2026-11-10", "tables": {name: {} for name in tables}}
     ).encode()
+
+
+@pytest.fixture
+def stop() -> Generator[threading.Event]:
+    """Ends the refresh threads a test starts: a left-over one would call into the later tests."""
+    event = threading.Event()
+    yield event
+    event.set()
+    for thread in threading.enumerate():
+        if thread.name == "dashboard-data-refresh":
+            thread.join(timeout=5)
 
 
 def test_the_tables_of_the_manifest_are_written_and_nothing_else(tmp_path: Path) -> None:
@@ -126,14 +139,27 @@ def test_without_a_url_nothing_is_fetched_and_no_thread_starts(
     assert list(tmp_path.iterdir()) == []
 
 
+def test_a_stopped_refresh_ends_its_thread(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop: threading.Event
+) -> None:
+    monkeypatch.setenv(sync.URL_ENV, (tmp_path / "missing.tar.gz").as_uri())
+    thread = sync.keep_fresh(tmp_path / "export", every=60, first_after=60, stop=stop)
+    assert thread is not None
+
+    stop.set()
+    thread.join(timeout=5)
+
+    assert not thread.is_alive()
+
+
 def test_the_background_refresh_runs_again_after_its_interval(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop: threading.Event
 ) -> None:
     url = _archive(tmp_path, {**TABLES, "last_update.json": _manifest("dim_skill")})
     monkeypatch.setenv(sync.URL_ENV, url)
     target = tmp_path / "export"
 
-    thread = sync.keep_fresh(target, every=0.05, first_after=0.05)
+    thread = sync.keep_fresh(target, every=0.05, first_after=0.05, stop=stop)
 
     assert thread is not None and thread.daemon  # never keeps the server from stopping
     thread.join(timeout=0.5)
@@ -141,13 +167,13 @@ def test_the_background_refresh_runs_again_after_its_interval(
 
 
 def test_the_first_background_refresh_waits_so_that_the_first_visitors_have_the_cpu(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop: threading.Event
 ) -> None:
     url = _archive(tmp_path, {**TABLES, "last_update.json": _manifest("dim_skill")})
     monkeypatch.setenv(sync.URL_ENV, url)
     target = tmp_path / "export"
 
-    thread = sync.keep_fresh(target, every=60, first_after=30)
+    thread = sync.keep_fresh(target, every=60, first_after=30, stop=stop)
 
     assert thread is not None
     thread.join(timeout=0.3)
