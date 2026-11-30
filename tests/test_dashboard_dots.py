@@ -55,6 +55,40 @@ def test_a_days_ring_without_data_is_an_empty_figure_not_an_error() -> None:
     assert "<circle" not in dots.days_ring(["d"], [("a", "#111111", [0])])
 
 
+def test_a_hovered_day_takes_the_centre_from_the_latest_one_without_has() -> None:
+    """Safari does not restyle ``:has(:hover)`` inside an SVG: two days stood in the centre."""
+    svg = dots.days_ring(["01.11", "02.11"], [("a", "#111111", [1.0, 2.0])])
+    css = t.css()
+
+    assert svg.rfind('class="dw-day dw-day-last"') > svg.rfind('class="dw-day"')
+    assert ".dw-day:hover ~ .dw-day-last .dw-day-info" in css and ":has(.dw-day" not in css
+
+
+def test_a_ring_of_few_days_makes_each_spoke_of_several_lanes_of_dots() -> None:
+    html = dots.days_ring(["d"], [("a", "#111111", [27])], rows=9, lanes=3, unit="вакансій")
+
+    places = re.findall(r'<circle cx="([^"]+)" cy="([^"]+)" r="[^"]+" fill="#111111"', html)
+    assert len(places) == 27 == len(set(places))  # side by side, never on top of each other
+    assert "вакансій на крапку ≈ 1<" in html  # a finer dot than one lane could show
+
+
+def test_the_lanes_of_a_spoke_hold_no_more_than_they_can() -> None:
+    html = dots.days_ring(["d"], [("a", "#111111", [1000]), ("b", "#222222", [1])], rows=9, lanes=2)
+
+    fills = _fills(html)
+    assert fills.count("#222222") == 1 and fills.count("#111111") == 17
+
+
+def test_a_ring_of_a_week_spreads_its_days_round_the_whole_circle() -> None:
+    days = [f"{d:02d}.11" for d in range(1, 8)]
+
+    week = dots.days_ring(days, [("a", "#111111", [9] * 7)], slots=7)
+    few = dots.days_ring(days, [("a", "#111111", [9] * 7)])
+
+    assert dots.REST not in _fills(week)  # no empty place
+    assert _fills(few).count(dots.REST) == 7 * 9  # by default a ring has at least fourteen
+
+
 def test_a_waffle_always_has_a_hundred_dots_and_keeps_a_tiny_part() -> None:
     svg = dots.waffle([("a", "#111111", 995), ("b", "#222222", 4), ("c", "#333333", 1)])
 

@@ -24,37 +24,10 @@ def reset_filters() -> None:
         st.session_state[name] = list(default)
 
 
-level_names = {dd.NO_LEVEL: "не вказано"}
-
 ui.section("Фільтри")
-with st.container(border=True):
-    one, two, three = st.columns([2, 5, 3])
-    with one:
-        ui.html('<div class="dw-fl">Джерело</div>')
-        sources = st.pills(
-            "Джерело", dd.alphabetical(market["source"].unique()), selection_mode="multi",
-            key="mk_sources", label_visibility="collapsed",
-        )  # fmt: skip
-    with two:
-        ui.html('<div class="dw-fl">Рівень</div>')
-        levels = st.pills(
-            "Рівень", dd.ordered(market["seniority"].tolist(), dd.LEVEL_ORDER),
-            selection_mode="multi", key="mk_levels", label_visibility="collapsed",
-            format_func=lambda name: level_names.get(name, name),
-        )  # fmt: skip
-    with three:
-        ui.html('<div class="dw-fl">Напрямок</div>')
-        categories = st.multiselect(
-            "Напрямок", dd.alphabetical(market["category"].unique()), key="mk_cats",
-            placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
-        )  # fmt: skip
-
-chosen = [
-    ("Джерело", dd.short_list(sources)) if sources else None,
-    ("Рівень", dd.short_list([level_names.get(x, x) for x in levels])) if levels else None,
-    ("Напрямок", dd.short_list(categories)) if categories else None,
-]
-active = [pair for pair in chosen if pair]
+chosen = ui.market_filters(market, ("mk_sources", "mk_levels", "mk_cats"), st.columns([2, 5, 3]))
+(_, sources), (_, levels), (_, categories) = chosen
+active = ui.filter_tags(chosen)
 ui.html(theme.active_filters(active))
 if active:
     st.button("Скинути фільтри", on_click=reset_filters)
@@ -102,7 +75,7 @@ dynamics, vacancies_tab, categories_tab, levels_tab, table_tab = st.tabs(
 )
 # only the open tab is built, so the charts of the closed ones cost nothing; Streamlit forgets a
 # widget it did not draw, so the selectors of a closed tab are kept by hand
-ui.keep("mk_metric", "mk_split")
+ui.keep("mk_metric", "mk_split", "mk_period")
 
 with dynamics:
     if dynamics.open:
@@ -110,15 +83,16 @@ with dynamics:
         @st.fragment
         def breakdown_panel() -> None:
             """Only this panel reruns when a selector changes."""
-            title = "Вакансії по днях"
-            with ui.card(
-                title,
-                ui.DAILY_NOTE,
-            ):
-                pick_metric, pick_split = st.columns(2)
-                metric = pick_metric.selectbox("Що рахувати", list(dd.METRICS), key="mk_metric")
-                split = pick_split.selectbox("Ділити за", list(dd.BREAKDOWNS), key="mk_split")
-                ui.daily_ring(selected, metric, split)
+            with ui.card("Вакансії по днях", ui.DAILY_NOTE, boxed=False):
+                with st.container(horizontal=True, vertical_alignment="bottom"):
+                    metric = st.selectbox(
+                        "Що рахувати", list(dd.METRICS), key="mk_metric", width=220
+                    )
+                    split = st.selectbox(
+                        "Ділити за", list(dd.BREAKDOWNS), key="mk_split", width=220
+                    )
+                    days = ui.ring_period("mk_period")
+                ui.daily_ring(selected, metric, split, dd.last_days(market, days))
 
         breakdown_panel()
         # the start of collection: every vacancy is "new" while the base fills (not news)
@@ -134,7 +108,7 @@ with dynamics:
             flow_note += (
                 " Початок збору не показано: база була порожня, і всі вакансії були «новими»."
             )
-        with ui.card("Нові й закриті за днями", flow_note):
+        with ui.card("Нові й закриті за днями", flow_note, boxed=False):
             ui.html(
                 dots.flow(
                     [f"{day:%d.%m}" for day in shown_days["date"]],
@@ -170,7 +144,9 @@ with vacancies_tab:
 with categories_tab:
     if categories_tab.open:
         by_category = dd.open_by_category(selected, top=15)
-        with ui.card("Напрямки", "відкриті вакансії на останній день, найбільші зверху."):
+        with ui.card(
+            "Напрямки", "відкриті вакансії на останній день, найбільші зверху.", boxed=False
+        ):
             ui.chart(
                 charts.ranked_bars(
                     by_category.rename(columns={"category": "label", "open_vacancies": "value"}),
@@ -181,7 +157,7 @@ with categories_tab:
 with levels_tab:
     if levels_tab.open:
         by_level = dd.open_by_seniority(selected)
-        with ui.card("Рівні", "відкриті вакансії на останній день."):
+        with ui.card("Рівні", "відкриті вакансії на останній день.", boxed=False):
             ui.chart(
                 charts.ranked_bars(
                     by_level.rename(columns={"seniority": "label", "open_vacancies": "value"}),

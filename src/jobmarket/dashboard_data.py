@@ -931,6 +931,15 @@ METRICS = {
 }  # fmt: skip
 BREAKDOWNS = {"Джерело": "source", "Рівень": "seniority", "Напрямок": "category"}
 OTHER = "Інші"
+RING_PERIODS = {"7 днів": 7, "14 днів": 14, "30 днів": 30}  # what a ring of days can show
+
+
+def last_days(market: pd.DataFrame, days: int) -> list[Any]:
+    """The dates of the last ``days`` calendar days that ``market`` has, oldest first."""
+    if market.empty:
+        return []
+    dates = market["date"].drop_duplicates().sort_values()
+    return list(dates[dates > dates.iloc[-1] - pd.Timedelta(days=days)])
 
 
 def daily_breakdown(

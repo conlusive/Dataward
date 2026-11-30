@@ -341,18 +341,22 @@ button[kind="pills"], button[kind="pillsActive"],
   padding: var(--s3) var(--s4);
   margin: 0.6rem 0; color: var(--ink); font-size: var(--fs-md); line-height: 1.55; }
 .dw-q-meta { color: var(--ink-3); font-size: var(--fs-sm); margin-bottom: 0.3rem; }
-.dw-tip { display: inline-flex; align-items: center; justify-content: center; position: relative;
+/* a tip opens under its whole line, not under its mark, so it can never run past the screen */
+.dw-card-title, .dw-tipline, .dw-fl { position: relative; }
+.dw-tip { display: inline-flex; align-items: center; justify-content: center;
   width: 1.15rem; height: 1.15rem; margin-left: 0.5rem; border-radius: 50%; vertical-align: middle;
   border: 1px solid var(--line-2); color: var(--ink-3); font-size: 0.7rem; font-weight: 700;
   letter-spacing: 0; text-transform: none; cursor: help; background: var(--card); }
 .dw-tip:hover, .dw-tip:focus { color: var(--ink); border-color: var(--ink-3); outline: none; }
-.dw-tip::after { content: attr(data-tip); position: absolute; left: var(--dx, 0);
-  top: calc(100% + 8px);
-  width: max-content; max-width: min(21rem, 78vw); padding: 0.6rem 0.8rem; border-radius: 12px;
+.dw-tip::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 8px);
+  box-sizing: border-box; width: max-content; max-width: min(21rem, 100%);
+  padding: 0.6rem 0.8rem; border-radius: 12px;
   background: var(--ink); color: var(--card); font-family: var(--body); font-size: var(--fs-sm);
   font-weight: 400; line-height: 1.45; text-align: left; text-transform: none; white-space: normal;
   opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 60; }
 .dw-tip:hover::after, .dw-tip:focus::after { opacity: 1; }
+/* a filter label is a narrow column on the left: its tip stays readable and still fits */
+.dw-fl .dw-tip::after { min-width: min(15rem, 60vw); }
 .dw-tipline { display: flex; align-items: center; color: var(--ink-3); font-size: var(--fs-sm);
   margin: var(--s2) 0; }
 .dw-fl { font-family: var(--display); font-size: var(--fs-md); color: var(--ink-2);
@@ -378,13 +382,9 @@ _PHONE = """
     > [data-testid="stColumn"] { min-width: calc(50% - 8px) !important;
     flex: 1 1 calc(50% - 8px) !important; }
   [data-testid="stMetric"] { min-height: 6.5rem; padding: var(--s3); }
-  [data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * { white-space: normal !important;
-    overflow: visible !important; text-overflow: clip !important; }
-  [data-testid="stPills"], [data-testid="stPills"] > div { flex-wrap: wrap !important;
-    overflow: visible !important; }
 
   /* the filter bar: search and the buttons on a row of their own, the two lists and the source
-     with the reset side by side, the pills wrap instead of scrolling sideways */
+     with the reset side by side */
   .st-key-cat_filters { padding: var(--s3); }
   .st-key-cat_filters [data-testid="stHorizontalBlock"] { gap: var(--s3); }
   .st-key-cat_filters [data-testid="stColumn"] { min-width: calc(100% - 8px) !important; }
@@ -802,16 +802,34 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 .dw-radial-key { flex: 2 1 12rem; max-width: 22rem; min-width: 0; }
 .dw-radial-note, .dw-radial-day { font-size: var(--fs-xs); color: var(--ink-3); }
 .dw-day { cursor: pointer; }
-/* "the market now": the ring and the structure stand side by side only while each has room */
-.st-key-home_now > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
-  flex-wrap: wrap; }
-.st-key-home_now > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"] { min-width: min(100%, 19rem); }
+/* the market structure: three splits side by side; with less room each is a row, its figure
+   beside its key (under it on a phone), so no split is ever left alone beside a gap */
+.dw-splits { container-type: inline-size; padding-bottom: 1rem; }
+.dw-split-grid { display: grid; gap: var(--s5) var(--s6); align-items: start; }
+.dw-split { min-width: 0; }
+.dw-split-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); }
+.dw-split-body > .dw-dot-waffle { flex: 0 0 9rem; width: 9rem; margin: var(--s2) auto; }
+.dw-split-body > .dw-key { flex: 1 1 14rem; min-width: 0; }
+@container (min-width: 46rem) {
+  .dw-split-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dw-split-body { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .dw-split-body > .dw-dot-waffle { flex: none; align-self: center; width: 11rem; }
+  .dw-split-body > .dw-key { flex: none; }
+}
+/* skills whose share moved: a plain list, no frame */
+.dw-changes { list-style: none; margin: 0; padding: 0 0 1rem; }
+.dw-changes li { display: flex; justify-content: space-between; gap: var(--s3); margin: 0;
+  padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.dw-changes b { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-3); }
+.dw-changes b.dw-up { color: var(--ok); }
+.dw-changes b.dw-down { color: var(--bad); }
 .dw-day .dw-hit { fill: var(--dot-rest); opacity: 0; transition: opacity 0.15s; }
 .dw-day:hover .dw-hit { opacity: 0.4; }
-.dw-day-info { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+/* the centre holds one day at a time: no fading, and the latest day (drawn last) gives way by a
+   sibling rule, because Safari does not restyle :has(:hover) inside an SVG */
+.dw-day-info { opacity: 0; pointer-events: none; }
 .dw-day-last .dw-day-info, .dw-day:hover .dw-day-info { opacity: 1; }
-.dw-dot-radial:has(.dw-day:hover) .dw-day-last:not(:hover) .dw-day-info { opacity: 0; }
+.dw-day:hover ~ .dw-day-last .dw-day-info { opacity: 0; }
 .dw-dot-spark { max-height: 2.2rem; }
 .dw-dots .dw-num { font-family: var(--dots); font-weight: 800; fill: var(--ink); }
 .dw-dots .dw-dot-axis { font-family: var(--body); font-weight: 500; fill: var(--ink-3); }
@@ -844,7 +862,6 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
   .dw-flow-head, .dw-flow-row { gap: 4px;
     grid-template-columns: 2.2rem 2.4rem minmax(0, 1fr) 2px minmax(0, 1fr) 2.4rem; }
   .dw-key-row { grid-template-columns: 0.8rem 1fr auto auto; }
-  .dw-tip::after { max-width: 70vw; }
 }
 
 /* a phone: every part sized for a thumb and a narrow column. Streamlit puts columns one under
@@ -924,6 +941,17 @@ _SITE = """
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
 .dw-live.old { background: var(--warn);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); }
+/* what does not fit a narrow window goes to the next line instead of breaking its words or
+   being cut off: the tiles, the choices of a filter, the labels of the figures */
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .dw-dir),
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .dw-vac) { flex-wrap: wrap; }
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .dw-dir)
+  > [data-testid="stColumn"] { flex: 1 1 12rem !important; min-width: 12rem !important; }
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .dw-vac)
+  > [data-testid="stColumn"] { flex: 1 1 15rem !important; min-width: 15rem !important; }
+[data-testid="stButtonGroup"] [role="toolbar"] { flex-wrap: wrap; overflow: visible; }
+[data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * { white-space: normal !important;
+  overflow: visible !important; text-overflow: clip !important; }
 /* a desktop: the sidebar is one fixed width (about 300 px), not something to drag */
 @media (min-width: 769px) {
   [data-testid="stSidebar"] { width: 300px !important; min-width: 300px !important;
@@ -1148,6 +1176,27 @@ def vacancy_tile(index: int, title: str, company: str, pay: str, skills: list[st
         f'<div class="dw-vac" style="--i:{index}"><div class="dw-vac-title">{escape(title)}</div>'
         f'<div class="dw-vac-meta">{meta}</div>{salary}{chips(skills)}</div>'
     )
+
+
+def splits(figures: list[tuple[str, str]]) -> str:
+    """Figures of one whole split in different ways, each under its name."""
+    items = "".join(
+        f'<div class="dw-split"><div class="dw-fl">{escape(name)}</div>'
+        f'<div class="dw-split-body">{figure}</div></div>'
+        for name, figure in figures
+    )
+    return f'<div class="dw-splits"><div class="dw-split-grid">{items}</div></div>'
+
+
+def changes(rows: list[tuple[str, float]]) -> str:
+    """Skills whose share moved, in percentage points: a gain and a loss in their own colours."""
+    items = "".join(
+        f"<li><span>{escape(name)}</span>"
+        f'<b class="{"dw-up" if value > 0 else "dw-down" if value < 0 else "dw-flat"}">'
+        f"{value:+.1f}</b></li>"
+        for name, value in rows
+    )
+    return f'<ul class="dw-changes">{items}</ul>'
 
 
 def active_filters(items: list[tuple[str, str]]) -> str:

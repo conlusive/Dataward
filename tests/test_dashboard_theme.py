@@ -527,3 +527,49 @@ def test_a_ring_of_days_does_not_touch_the_bottom_of_its_card() -> None:
     rule = re.search(r"\.dw-radial \{[^}]*\}", t.css())
 
     assert rule and "padding-bottom: 1rem" in rule.group()
+
+
+def test_a_tip_stays_inside_its_line_so_it_cannot_widen_the_page() -> None:
+    css = t.css()
+
+    assert ".dw-card-title, .dw-tipline, .dw-fl { position: relative; }" in css
+    tip = css.split(".dw-tip {", 1)[1].split("}", 1)[0]
+    assert "position:" not in tip  # the line, not the mark, holds the open text
+    assert "max-width: min(21rem, 100%)" in css
+
+
+def test_a_phone_menu_is_solid() -> None:
+    css = t.css()
+
+    assert "backdrop-filter" not in css  # no frosted glass: the drawer and the bar are solid
+    assert '[data-testid="stSidebar"] { background: var(--bg);' in css
+    assert "max-width: 768px" in css  # on a desktop the menu stays panel-less
+
+
+def test_the_labels_of_the_figures_do_not_wrap() -> None:
+    assert ".dw-stat em { color: var(--ink-2); white-space: nowrap;" in t.css()
+
+
+def _at_every_width(css: str) -> str:
+    """The rules of the stylesheet that no media query guards (the start of each block)."""
+    return css.split("/* what does not fit a narrow window")[1].split("@media", 1)[0]
+
+
+def test_tiles_that_do_not_fit_side_by_side_go_to_the_next_line() -> None:
+    rules = _at_every_width(t.css())
+
+    assert ':has(> [data-testid="stColumn"] .dw-dir)' in rules
+    assert ':has(> [data-testid="stColumn"] .dw-vac)' in rules
+    assert "flex-wrap: wrap" in rules and "min-width: 12rem !important" in rules
+
+
+def test_choices_that_do_not_fit_their_column_are_not_cut_off() -> None:
+    rules = _at_every_width(t.css())
+
+    assert '[data-testid="stButtonGroup"] [role="toolbar"] { flex-wrap: wrap;' in rules
+
+
+def test_the_label_of_a_metric_wraps_instead_of_being_cut() -> None:
+    rules = _at_every_width(t.css())
+
+    assert '[data-testid="stMetricLabel"] *' in rules and "white-space: normal !important" in rules

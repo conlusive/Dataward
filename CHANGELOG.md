@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Changed (the ring, fewer frames, one name per direction)
+- **Vacancies by day** shows 7, 14 or 30 days; on the home page it also has filters of source, level and
+  direction under "Фільтри", the set ones shown as tags with a button that clears them.
+- **Структура ринку** is a section of its own without frames: three figures side by side on a wide window,
+  each beside its key on a narrow one.
+- The ring, the top skills, "Що змінюється" and the figures of "Ринок праці" have no frames; "Що
+  змінюється" is a list instead of a table.
+- **One name per direction**: spellings of the same direction from the two sites are merged (159 to 147)
+  by the new seed `category_map`.
+- A local profile saved with an old name of a direction follows the new one.
+
+### Fixed (the ring, filters and Safari)
+- Pointing at a day of the ring no longer draws its figures over those of the last day.
+- A cleared filter of a popover ("Скинути фільтри" on the home page, "Скинути" and the chips of the
+  catalog) no longer comes back with the next click.
+- An explanation tip can no longer widen the page; the script that moved tips is removed.
+- In a narrow window the tiles of directions and vacancies go to the next line instead of breaking words,
+  and the choices of filters and the labels of figures wrap instead of being cut off.
+
 ### Changed (the look and the figures)
 - **Vacancies by day** is a ring of the last 30 days instead of columns: it keeps its shape at any window
   width. The older days stay in the table of "Ринок праці".

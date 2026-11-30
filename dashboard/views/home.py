@@ -99,37 +99,50 @@ def today() -> None:
 if not ui.public_demo():
     today()
 
-# ---- the breakdown panel: a metric split by source, level or direction -----------------------
+# ---- the market now: a metric of each day as a ring, with its own filters ----------------------
 ui.section("Ринок зараз", domain="market")
+RING_FILTERS = ("home_sources", "home_levels", "home_cats")
 
 
 @st.fragment
 def breakdown_panel() -> None:
     """Only this panel reruns when a selector changes."""
-    with ui.card(
-        "Вакансії по днях",
-        ui.DAILY_NOTE,
-    ):
-        pick_metric, pick_split = st.columns(2)
-        metric = pick_metric.selectbox("Що рахувати", list(dd.METRICS), key="home_metric")
-        split = pick_split.selectbox("Ділити за", list(dd.BREAKDOWNS), key="home_split")
-        ui.daily_ring(market, metric, split)
+    with ui.card("Вакансії по днях", ui.DAILY_NOTE, boxed=False):
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            metric = st.selectbox("Що рахувати", list(dd.METRICS), key="home_metric", width=220)
+            split = st.selectbox("Ділити за", list(dd.BREAKDOWNS), key="home_split", width=220)
+            days = ui.ring_period("home_period")
+            with st.popover("Фільтри", icon=":material/tune:"):
+                sources_key, levels_key, categories_key = map(ui.popover_key, RING_FILTERS)
+                chosen = ui.market_filters(
+                    market, (sources_key, levels_key, categories_key), [st.container()] * 3
+                )
+        tags = ui.filter_tags(chosen)
+        if tags:
+            ui.html(theme.active_filters(tags))
+            st.button("Скинути фільтри", on_click=ui.renew_popovers)  # new widgets are empty
+        (_, sources), (_, levels), (_, categories) = chosen
+        selected = dd.filter_market(
+            market, sources=sources, seniorities=levels, categories=categories
+        )
+        ui.daily_ring(selected, metric, split, dd.last_days(market, days))
 
 
-with st.container(key="home_now"):
-    trend, shares = st.columns([3, 2])
-    with trend:
-        breakdown_panel()
-    SPLITS = {"Джерела": "source", "Рівні": "seniority", "Напрямки": "category"}
-    with shares, ui.card("Структура ринку", "відкриті вакансії на останній день"):
-        chosen = st.radio(
-            "Розріз", list(SPLITS), horizontal=True, key="home_share", label_visibility="collapsed"
-        )  # one chart at a time: tabs would draw all three on every rerun
-        share = dd.latest_shares(market, SPLITS[chosen], top=4)
-        share_names, share_colours = charts.series_domain(share["label"].tolist(), keep_order=True)
-        share_parts = list(zip(share_names, share_colours, share["value"].tolist(), strict=True))
-        ui.html(dots.waffle(share_parts) + dots.key(share_parts))
-        ui.explain("100 крапок: кожна — один відсоток відкритих вакансій.")
+breakdown_panel()
+
+# ---- how the open vacancies split, three ways at once -------------------------------------------
+ui.section("Структура ринку", domain="market")
+SPLITS = {"Джерела": "source", "Рівні": "seniority", "Напрямки": "category"}
+figures = []
+for title, column_name in SPLITS.items():
+    share = dd.latest_shares(market, column_name, top=4)
+    share_names, share_colours = charts.series_domain(share["label"].tolist(), keep_order=True)
+    share_parts = list(zip(share_names, share_colours, share["value"].tolist(), strict=True))
+    figures.append((title, dots.waffle(share_parts) + dots.key(share_parts)))
+ui.html(theme.splits(figures))
+ui.explain(
+    "Відкриті вакансії на останній день. У кожному квадраті 100 крапок: одна — один відсоток."
+)
 
 # ---- directions: the way into the catalog ---------------------------------------------------
 directions = dd.direction_stats(market, vacancies)
@@ -159,10 +172,10 @@ older = [m for m in dd.month_options(demand) if m < month]
 ranking = dd.skill_ranking(demand, skills, ui.table("fct_salary_by_skill"), month=month,
                            previous=older[0] if older else None)  # fmt: skip
 left, right = st.columns([3, 2])
-with left, ui.card("Топ-10 навичок", f"частка вакансій місяця {month:%m.%Y}"):
+with left, ui.card("Топ-10 навичок", f"частка вакансій місяця {month:%m.%Y}", boxed=False):
     top = ranking.head(10).rename(columns={"canonical": "label", "share": "value"})
     ui.chart(charts.ranked_bars(top[["label", "value"]], fmt=".1%", unit="Частка вакансій"))
-with right, ui.card("Що змінюється", "порівняння з минулим місяцем, в. п."):
+with right, ui.card("Що змінюється", "порівняння з минулим місяцем, в. п.", boxed=False):
     moved = ranking.dropna(subset=["change_pp"])
     if moved.empty:
         st.caption("Динаміка з'явиться, коли накопичиться другий місяць даних.")
@@ -170,12 +183,10 @@ with right, ui.card("Що змінюється", "порівняння з мин
         rising = moved.sort_values("change_pp", ascending=False).head(5)
         falling = moved.sort_values("change_pp").head(3)
         shown = pd.concat([rising, falling]).drop_duplicates("skill_id")
-        st.dataframe(
-            shown[["canonical", "change_pp"]].rename(
-                columns={"canonical": "Навичка", "change_pp": "Зміна, п. п."}
-            ),
-            hide_index=True,
-            column_config={"Зміна, п. п.": st.column_config.NumberColumn(format="%+.1f")},
+        ui.html(
+            theme.changes(
+                list(zip(shown["canonical"], shown["change_pp"].astype(float), strict=True))
+            )
         )
 
 # ---- fresh vacancies (only where a catalog was built) --------------------------------------

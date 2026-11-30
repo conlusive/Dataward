@@ -73,15 +73,19 @@ def days_ring(
     parts: Sequence[tuple[str, str, Sequence[float]]],
     *,
     rows: int = 9,
+    lanes: int = 1,
+    slots: int = 14,
     caption: str = "",
     unit: str = "",
 ) -> str:
     """The last month as a ring, one spoke of dots per day: the longer the spoke, the more.
 
     ``parts`` are (name, colour, values per label), drawn from the centre out in that order. A
-    spoke has at most ``rows`` dots; the busiest day fills them all and the others are scaled to
-    it, so a dot stands for the same amount everywhere. A dot never stands for less than one, so
-    a busiest day below ``rows`` gets a shorter spoke. A part that is not zero keeps one dot.
+    spoke has ``rows`` steps of ``lanes`` dots side by side (more lanes suit fewer days); the
+    busiest day fills them all and the others are scaled to it, so a dot stands for the same
+    amount everywhere. A dot never stands for less than one, so a small busiest day gets a shorter
+    spoke. A part that is not zero keeps one dot. The ring has at least ``slots`` places for days,
+    and the places before the first day stay empty.
     Days run clockwise and the latest always stands just left of 12 o'clock. The centre shows the
     latest day, or the one pointed at (CSS only), over ``caption`` (what is counted); the key
     beside splits the latest day. ``unit`` names what one dot stands for.
@@ -99,26 +103,34 @@ def days_ring(
     def figure(value: float) -> str:
         return f"{value:,.0f}".replace(",", "\u00a0")
 
-    per_dot = max(top / rows, 1.0)
+    capacity = rows * lanes
+    per_dot = max(top / capacity, 1.0)
     centre, inner, reach, edge = 116.0, 52.0, 45.0, 108.0
     step = reach / max(rows - 1, 1)  # between the dots of a spoke
     size = round(min(2.4, step * 0.43), 2)
     gap = 26.0  # degrees left open at the top: where the month ends and begins
-    slots = max(count, 14)  # a few days stay thin spokes instead of spreading around the circle
-    width = (360 - gap) / slots
+    places = max(count, slots)  # a few days stay thin spokes instead of spreading around
+    width = (360 - gap) / places
+    spread = min(width / lanes, 6.4)  # degrees between lanes: dots at the centre do not touch
     every = max(1, -(-count // 8))  # a date under every n-th spoke, counted back from the latest
     body: list[str] = []
-    for slot in range(slots):
-        angle = gap / 2 + (slot + 0.5) * width
-        i = slot - (slots - count)
+
+    def spot(angle: float, k: int) -> tuple[float, float]:
+        """Where the k-th dot of a spoke lies: lane after lane, then one step further out."""
+        row, lane = divmod(k, lanes)
+        return _polar(centre, inner + row * step, angle + (lane - (lanes - 1) / 2) * spread)
+
+    for place in range(places):
+        angle = gap / 2 + (place + 0.5) * width
+        i = place - (places - count)
         if i < 0:  # no data that long ago: the empty spoke keeps the ring whole
-            body.extend(
-                _dot(*_polar(centre, inner + k * step, angle), 0.9, REST) for k in range(rows)
-            )
+            body.extend(_dot(*spot(angle, k), 0.9, REST) for k in range(capacity))
             continue
         values_here = [values[i] for _, _, values in series]
         counts = [max(1, round(v / per_dot)) if v > 0 else 0 for v in values_here]
-        while sum(counts) > rows:  # "at least one dot" may overshoot: the biggest part gives way
+        while (
+            sum(counts) > capacity
+        ):  # "at least one dot" may overshoot: the biggest part gives way
             counts[counts.index(max(counts))] -= 1
         tip = [f"{labels[i]} · разом {figure(totals[i])}"]
         tip += [
@@ -133,11 +145,9 @@ def days_ring(
         used = 0
         for (_, colour, _), dots in zip(series, counts, strict=True):
             for k in range(used, used + dots):
-                spoke.append(_dot(*_polar(centre, inner + k * step, angle), size, colour, index=i))
+                spoke.append(_dot(*spot(angle, k), size, colour, index=i))
             used += dots
-        spoke.extend(
-            _dot(*_polar(centre, inner + k * step, angle), 0.9, REST) for k in range(used, rows)
-        )
+        spoke.extend(_dot(*spot(angle, k), 0.9, REST) for k in range(used, capacity))
         spoke.append(
             f'<g class="dw-day-info"><text class="dw-num" x="{centre:g}" y="{centre:g}" '
             f'font-size="22" text-anchor="middle">{figure(totals[i])}</text>'

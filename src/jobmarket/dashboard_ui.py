@@ -4,6 +4,7 @@ import copy
 import os
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from html import escape
@@ -32,7 +33,6 @@ from jobmarket import dashboard_resources as rs
 from jobmarket import dashboard_resume as dr
 from jobmarket import dashboard_sync as sync
 from jobmarket import dashboard_theme as theme
-from jobmarket import dashboard_tips as dtips
 
 CACHE_SECONDS = 300  # the data changes once a day; five minutes keeps a deploy's new files visible
 
@@ -182,14 +182,32 @@ def keep(*keys: str) -> None:
             st.session_state[key] = st.session_state[key]
 
 
+_POPOVERS = "popover_generation"
+
+
+def popover_key(name: str) -> str:
+    """The widget key of a filter in a popover: another one after every ``renew_popovers``."""
+    return f"{name}~{st.session_state.get(_POPOVERS, 0)}"
+
+
+def renew_popovers() -> None:
+    """Call it whenever code clears a filter that lives in a popover (a reset, a removed chip).
+
+    The browser does not mount a widget of a closed popover, so a value set by the script never
+    reaches it and the old one comes back with the next click. Only a new widget starts clean.
+    """
+    st.session_state[_POPOVERS] = st.session_state.get(_POPOVERS, 0) + 1
+
+
 def chart(figure: Any) -> None:
     """An Altair chart in the dashboard's look (the chart carries its own colours)."""
     st.altair_chart(figure, theme=None, width="stretch")
 
 
-def card(title: str, note: str = "") -> Any:
-    """A bordered block with a small heading; use it as a context manager."""
-    box = st.container(border=True)
+def card(title: str, note: str = "", *, boxed: bool = True) -> Any:
+    """A block with a small heading, framed unless ``boxed`` is off (a figure that stands on the
+    page by itself); use it as a context manager."""
+    box = st.container(border=boxed)
     box.markdown(theme.card_title(title, note), unsafe_allow_html=True)
     return box
 
@@ -293,7 +311,6 @@ def scripts() -> None:
         st.html(dm.script(), unsafe_allow_javascript=True)
         st.html(dmo.script(), unsafe_allow_javascript=True)
         st.html(dic.script(), unsafe_allow_javascript=True)
-        st.html(dtips.script(), unsafe_allow_javascript=True)
         cookie = _resume_cookie()
         if cookie is not None:  # last: coming and going, it moves none of the others
             st.html(cookie, unsafe_allow_javascript=True)
@@ -368,25 +385,93 @@ def no_catalog(subject: str) -> None:
 
 
 DAILY_NOTE = (  # one explanation for the "vacancies by day" card on the home and the market page
-    "Скільки вакансій було кожного дня за останній місяць. Кожен промінь — один день, дні йдуть "
+    "Скільки вакансій було кожного дня за обраний період. Кожен промінь — один день, дні йдуть "
     "за годинниковою стрілкою, найновіший — зліва біля верху; чим довший промінь, тим більше. "
     "Наведіть на промінь (на телефоні торкніться), щоб побачити день у центрі. Кольори — з яких "
-    "частин складається число: оберіть над кільцем, що рахувати (відкриті, нові чи закриті) і "
-    "за чим ділити (джерело, рівень чи напрямок). Поруч — поділ за останній день."
+    "частин складається число: оберіть над кільцем, що рахувати (відкриті, нові чи закриті), "
+    "за чим ділити (джерело, рівень чи напрямок) і скільки днів показати. Фільтри джерела, рівня "
+    "й напрямку звужують, які вакансії рахувати. Поруч — поділ за останній день."
 )
+LEVEL_NAMES = {dd.NO_LEVEL: "не вказано"}  # how the market filters show a level
 
 
-def daily_ring(market: pd.DataFrame, metric: str, split: str) -> None:
-    """One metric of the market day by day as a ring of dots, split by ``split``."""
-    daily, order = dd.daily_breakdown(market, dd.METRICS[metric], dd.BREAKDOWNS[split])
+def market_filters(
+    market: pd.DataFrame, keys: tuple[str, str, str], places: Sequence[Any]
+) -> list[tuple[str, list[str]]]:
+    """The source, level and direction filters of the market, each drawn in its own place.
+
+    Returns (name, chosen values) in that order; nothing chosen means everything.
+    """
+    source_key, level_key, category_key = keys
+    with places[0]:
+        html('<div class="dw-fl">Джерело</div>')
+        sources = st.pills(
+            "Джерело", dd.alphabetical(market["source"].unique()), selection_mode="multi",
+            key=source_key, label_visibility="collapsed",
+        )  # fmt: skip
+    with places[1]:
+        html('<div class="dw-fl">Рівень</div>')
+        levels = st.pills(
+            "Рівень", dd.ordered(market["seniority"].tolist(), dd.LEVEL_ORDER),
+            selection_mode="multi", key=level_key, label_visibility="collapsed",
+            format_func=lambda name: LEVEL_NAMES.get(name, name),
+        )  # fmt: skip
+    with places[2]:
+        html('<div class="dw-fl">Напрямок</div>')
+        categories = st.multiselect(
+            "Напрямок", dd.alphabetical(market["category"].unique()), key=category_key,
+            placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
+        )  # fmt: skip
+    return [("Джерело", list(sources)), ("Рівень", list(levels)), ("Напрямок", categories)]
+
+
+def filter_tags(chosen: list[tuple[str, list[str]]]) -> list[tuple[str, str]]:
+    """The filters that are set, as the (name, text) pairs of ``theme.active_filters``."""
+    return [
+        (name, dd.short_list([LEVEL_NAMES.get(value, value) for value in values]))
+        for name, values in chosen
+        if values
+    ]
+
+
+def ring_period(key: str) -> int:
+    """The choice of how many days a ring of days shows; a month until another is chosen."""
+    st.session_state.setdefault(key, list(dd.RING_PERIODS)[-1])
+    chosen = st.segmented_control(
+        "Період", list(dd.RING_PERIODS), key=key, required=True, label_visibility="collapsed"
+    )
+    return dd.RING_PERIODS[str(chosen)]
+
+
+def daily_ring(market: pd.DataFrame, metric: str, split: str, dates: list[Any]) -> None:
+    """One metric of the market on each of ``dates`` as a ring of dots, split by ``split``.
+
+    A date with nothing in ``market`` (the filters left nothing that day) stays as a zero.
+    """
+    within = market[market["date"].isin(dates)]
+    if within.empty:
+        st.info("За вибраними фільтрами вакансій немає.")
+        return
+    daily, order = dd.daily_breakdown(within, dd.METRICS[metric], dd.BREAKDOWNS[split])
     names, colours = charts.series_domain(order, keep_order=True)
     wide = daily.pivot_table(index="date", columns="series", values="value", fill_value=0)
-    days = [f"{day:%d.%m}" for day in wide.index]
+    wide = wide.reindex(dates, fill_value=0)
     parts = [
-        (name, colour, wide[name].tolist() if name in wide else [0.0] * len(days))
+        (name, colour, wide[name].tolist() if name in wide else [0.0] * len(dates))
         for name, colour in zip(names, colours, strict=True)
     ]
-    html(dots.days_ring(days, parts, caption=metric.lower(), unit="вакансій"))
+    # a week or two get thicker spokes and no empty places; a month keeps thin ones
+    lanes = 3 if len(dates) <= 7 else 2 if len(dates) <= 14 else 1
+    html(
+        dots.days_ring(
+            [f"{day:%d.%m}" for day in dates],
+            parts,
+            lanes=lanes,
+            slots=min(len(dates), 14),
+            caption=metric.lower(),
+            unit="вакансій",
+        )
+    )
 
 
 def explain(text: str, label: str = "Як читати") -> None:

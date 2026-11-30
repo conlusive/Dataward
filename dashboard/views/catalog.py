@@ -50,10 +50,23 @@ def clear(*names: str) -> None:
     """A button callback: put these filters back to their unset values."""
     for name in names:
         st.session_state[name] = unset(name)
+    ui.renew_popovers()
 
 
 def switch_off_open() -> None:
     st.session_state["cat_open"] = False  # unset for this one means "closed ones too"
+    ui.renew_popovers()
+
+
+def remember(name: str, key: str) -> None:
+    st.session_state[name] = st.session_state[key]
+
+
+def in_popover(name: str) -> dict[str, Any]:
+    """The arguments of a popover widget whose value is kept under ``name``."""
+    key = ui.popover_key(name)
+    st.session_state[key] = st.session_state[name]
+    return {"key": key, "on_change": remember, "args": (name, key)}
 
 
 options = {
@@ -144,21 +157,27 @@ with st.container(key="cat_filters"):
         )  # fmt: skip
     with popover:
         st.multiselect(
-            "Місто", options["cat_cities"], key="cat_cities", placeholder="Будь-яке",
-            select_all=False,
+            "Місто", options["cat_cities"], placeholder="Будь-яке", select_all=False,
+            **in_popover("cat_cities"),
             format_func=lambda name: f"{name} ({city_counts.get(name, 0)})",
         )  # fmt: skip
         st.selectbox(
-            "Досвід, якого просять", list(EXPERIENCE), key="cat_experience",
+            "Досвід, якого просять", list(EXPERIENCE), **in_popover("cat_experience"),
             help="Коли обрано межу, вакансії без названого досвіду не показуються.",
         )  # fmt: skip
-        st.radio("Потрібні навички", ["усі", "будь-яка"], key="cat_skill_mode", horizontal=True)
-        st.toggle("Лише відкриті", key="cat_open")
-        st.toggle("Лише з вилкою", key="cat_salary_only")
-        st.toggle("Лише віддалено", key="cat_remote")
+        st.radio(
+            "Потрібні навички", ["усі", "будь-яка"], horizontal=True,
+            **in_popover("cat_skill_mode"),
+        )  # fmt: skip
+        st.toggle("Лише відкриті", **in_popover("cat_open"))
+        st.toggle("Лише з вилкою", **in_popover("cat_salary_only"))
+        st.toggle("Лише віддалено", **in_popover("cat_remote"))
         if top_salary > 0:
-            st.slider("Зарплата від, USD/міс", 0, top_salary, step=100, key="cat_min_salary")
-        st.selectbox("З'явилась", list(SINCE), key="cat_since")
+            st.slider(
+                "Зарплата від, USD/міс", 0, top_salary, step=100,
+                **in_popover("cat_min_salary"),
+            )  # fmt: skip
+        st.selectbox("З'явилась", list(SINCE), **in_popover("cat_since"))
 
 latest = catalog["first_listed_on"].max()
 

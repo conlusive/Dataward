@@ -955,3 +955,12 @@ def test_a_remote_country_is_filtered_as_the_country(vacancies: pd.DataFrame) ->
 
     assert _ids(dd.filter_catalog(moved, cities=["Польща"])) == ["v1", "v2"]
     assert dd.city_options(moved) == ["Київ", "Польща"]
+
+
+def test_the_last_days_are_counted_by_the_calendar_not_by_rows() -> None:
+    days = pd.to_datetime(["2026-11-01", "2026-11-20", "2026-11-24", "2026-11-30", "2026-11-30"])
+    market = pd.DataFrame({"date": days})
+
+    assert dd.last_days(market, 7) == list(days[[2, 3]])
+    assert dd.last_days(market, 30) == list(days[:4])
+    assert dd.last_days(market.iloc[:0], 7) == []

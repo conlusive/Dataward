@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pandas as pd
 import pytest
 
@@ -112,6 +113,80 @@ def test_home_splits_the_market_by_the_chosen_metric_and_cut(export: Path) -> No
     assert not app.exception
 
 
+def _market(export: Path, rows: list[tuple[date, str, str, int]]) -> None:
+    """Replace the market history: one row per (day, source, direction, open vacancies)."""
+    frame = pd.DataFrame(rows, columns=["date", "source", "category", "open_vacancies"])
+    frame = frame.assign(seniority="senior", new_vacancies=1, closed_vacancies=0)
+    path = export / "fct_market_daily.parquet"
+    duckdb.connect().execute(f"COPY (SELECT * FROM frame) TO '{path}' (FORMAT parquet)")
+
+
+def _spokes(app: AppTest) -> int:
+    return _markdown(app).count('class="dw-day-info"')
+
+
+def test_the_home_ring_shows_the_chosen_number_of_days(export: Path) -> None:
+    _market(export, [(date(2026, 11, 30) - timedelta(days=i), "dou", "QA", 5) for i in range(20)])
+    app = _run("home")
+    assert _spokes(app) == 20  # a month is the default
+
+    for period, days in (("7 днів", 7), ("14 днів", 14)):
+        app.session_state["home_period"] = period
+        app.run()
+
+        assert not app.exception and _spokes(app) == days, period
+
+
+def test_the_home_ring_has_its_own_filters_with_tags_and_a_reset(export: Path) -> None:
+    app = _run("home")
+    assert "<title>02.11 · разом 17" in _markdown(app)
+    assert not any(b.label == "Скинути фільтри" for b in app.button)
+
+    app.session_state["home_sources~0"] = ["dou"]
+    app.run()
+
+    assert "<title>02.11 · разом 12&#10;dou: 12</title>" in _markdown(app)
+    assert "Джерело: dou" in _markdown(app)
+    assert "<em>Відкрито:</em><b>17</b>" in _markdown(app)  # the page's figures are not filtered
+
+    next(b for b in app.button if b.label == "Скинути фільтри").click().run()
+
+    assert "<title>02.11 · разом 17" in _markdown(app)
+
+
+def test_the_home_ring_reset_puts_new_filter_widgets_in_the_closed_popover(export: Path) -> None:
+    """The browser does not update a widget in a closed popover: an old one would send its value
+    back with the next click, so a reset has to leave none of them."""
+    app = _run("home")
+    old = next(m for m in app.multiselect if m.label == "Напрямок")
+    old_key = old.key
+    old.select("QA").run()
+
+    next(b for b in app.button if b.label == "Скинути фільтри").click().run()
+
+    new = next(m for m in app.multiselect if m.label == "Напрямок")
+    assert new.key != old_key and new.value == []
+
+
+def test_a_day_without_matching_vacancies_stays_in_the_ring_as_zero(export: Path) -> None:
+    _market(export, [(date(2026, 11, 1), "dou", "Python", 4), (date(2026, 11, 2), "dou", "QA", 6)])
+    app = _run("home")
+
+    app.multiselect(key="home_cats~0").select("Python").run()
+
+    assert _spokes(app) == 2 and "<title>02.11 · разом 0</title>" in _markdown(app)
+
+
+def test_home_ring_filters_that_match_nothing_say_so(export: Path) -> None:
+    app = _run("home")
+
+    app.session_state["home_sources~0"] = ["dou"]
+    app.multiselect(key="home_cats~0").select("QA").run()  # category QA on DOU: there is none
+
+    assert not app.exception and "вакансій немає" in app.info[0].value
+    assert _spokes(app) == 0
+
+
 def test_home_offers_the_biggest_directions_with_a_button_each(export: Path) -> None:
     app = _run("home")
 
@@ -132,8 +207,6 @@ def test_with_a_catalog_a_direction_opens_the_vacancies(with_catalog: Path) -> N
 
 
 def _only_the_first_day(export: Path) -> None:
-    import duckdb
-
     path = export / "fct_market_daily.parquet"
     duckdb.connect().execute(
         f"COPY (SELECT * FROM '{path}' WHERE date = DATE '2026-11-01') TO '{path}.one' "
@@ -216,6 +289,20 @@ def test_the_market_breakdown_follows_the_chosen_metric_and_cut(export: Path) ->
     app.selectbox(key="mk_split").select("Рівень").run()
 
     assert not app.exception
+
+
+def test_the_market_ring_keeps_its_period_while_another_tab_is_open(export: Path) -> None:
+    _market(export, [(date(2026, 11, 30) - timedelta(days=i), "dou", "QA", 5) for i in range(20)])
+    app = _run("market")
+    app.session_state["mk_period"] = "7 днів"
+    app.run()
+    assert _spokes(app) == 7
+
+    app = _open_tab(app, "market_tab", "Таблиця")
+    app = _open_tab(app, "market_tab", "Динаміка")
+
+    assert _spokes(app) == 7
+    assert len(app.dataframe) == 0 and app.session_state["mk_period"] == "7 днів"
 
 
 def test_the_market_table_lists_the_filtered_rows(export: Path) -> None:
@@ -464,7 +551,7 @@ def test_the_search_filters_by_title_or_company(with_catalog: Path) -> None:
 def test_closed_vacancies_come_back_when_the_open_filter_is_off(with_catalog: Path) -> None:
     app = _run("catalog")
 
-    app.toggle(key="cat_open").set_value(False).run()
+    app.toggle(key="cat_open~0").set_value(False).run()
 
     assert _found(app) == "6" and "Junior Java Developer" in _titles(app)
 
@@ -475,7 +562,7 @@ def test_skills_are_required_together_or_one_of(with_catalog: Path) -> None:
     app.multiselect(key="cat_skills").set_value(["Docker", "Python"]).run()
     assert _titles(app) == ["DevOps Engineer", "Senior Python Developer"]
 
-    app.radio(key="cat_skill_mode").set_value("будь-яка").run()
+    app.radio(key="cat_skill_mode~0").set_value("будь-яка").run()
     assert _found(app) == "4"
 
 
@@ -483,8 +570,8 @@ def test_direction_level_and_salary_filters_combine(with_catalog: Path) -> None:
     app = _run("catalog")
 
     app.session_state["cat_levels"] = ["senior"]
-    app.toggle(key="cat_remote").set_value(True).run()
-    app.slider(key="cat_min_salary").set_value(5000).run()
+    app.toggle(key="cat_remote~0").set_value(True).run()
+    app.slider(key="cat_min_salary~0").set_value(5000).run()
 
     assert _titles(app) == ["DevOps Engineer"]
 
@@ -500,13 +587,13 @@ def test_a_filter_that_matches_nothing_says_so(with_catalog: Path) -> None:
 def test_the_reset_button_clears_every_filter(with_catalog: Path) -> None:
     app = _run("catalog")
     app.text_input(key="cat_q").input("python").run()
-    app.toggle(key="cat_open").set_value(False).run()
+    app.toggle(key="cat_open~0").set_value(False).run()
     app.multiselect(key="cat_dirs").set_value(["QA"]).run()
 
     next(b for b in app.button if b.label == "Скинути").click().run()
 
     assert _found(app) == "5" and app.text_input(key="cat_q").value == ""
-    assert app.multiselect(key="cat_dirs").value == [] and app.toggle(key="cat_open").value
+    assert app.multiselect(key="cat_dirs").value == [] and app.toggle(key="cat_open~1").value
 
 
 def test_the_selection_tabs_show_what_the_sample_asks_for_and_who_hires(
@@ -611,7 +698,7 @@ def test_the_catalog_names_its_active_filters(with_catalog: Path) -> None:
     assert _chips(app) == ["Статус: відкриті ✕"]  # the default is itself a filter, so it is shown
 
     app.text_input(key="cat_q").input("python").run()
-    app.toggle(key="cat_open").set_value(False).run()
+    app.toggle(key="cat_open~0").set_value(False).run()
 
     assert _chips(app) == ["Пошук: python ✕"]
 
@@ -625,6 +712,21 @@ def test_a_click_on_an_active_filter_removes_it(with_catalog: Path) -> None:
     assert app.multiselect(key="cat_dirs").value == [] and _found(app) == "5"
 
 
+@pytest.mark.parametrize("clear_with", ["Скинути", "Формат: віддалено ✕"])
+def test_clearing_a_popover_filter_leaves_no_old_widget_to_bring_it_back(
+    with_catalog: Path, clear_with: str
+) -> None:
+    app = _run("catalog")
+    old = next(t for t in app.toggle if t.label == "Лише віддалено")
+    old_key = old.key
+    old.set_value(True).run()
+
+    next(b for b in app.button if b.label == clear_with).click().run()
+
+    new = next(t for t in app.toggle if t.label == "Лише віддалено")
+    assert new.key != old_key and new.value is False
+
+
 def test_removing_the_open_only_chip_brings_closed_vacancies_back(with_catalog: Path) -> None:
     app = _run("catalog")
 
@@ -636,7 +738,7 @@ def test_removing_the_open_only_chip_brings_closed_vacancies_back(with_catalog: 
 def test_the_catalog_filters_by_city(with_catalog: Path) -> None:
     app = _run("catalog")
 
-    app.multiselect(key="cat_cities").set_value(["Київ"]).run()
+    app.multiselect(key="cat_cities~0").set_value(["Київ"]).run()
 
     assert _titles(app) == ["Senior Python Developer"]  # v4 is in Kyiv too but closed
     assert "Місто: Київ ✕" in _chips(app)
@@ -647,7 +749,7 @@ def test_the_experience_limit_drops_those_asking_for_more_or_naming_none(
 ) -> None:
     app = _run("catalog")
 
-    app.selectbox(key="cat_experience").select("до 3 років").run()
+    app.selectbox(key="cat_experience~0").select("до 3 років").run()
 
     assert _titles(app) == ["Middle Python Engineer"]
 
@@ -667,7 +769,7 @@ def test_when_nothing_is_found_a_filter_to_drop_is_offered_with_the_count(
 ) -> None:
     app = _run("catalog")
     app.multiselect(key="cat_dirs").set_value(["QA"]).run()
-    app.multiselect(key="cat_cities").set_value(["Київ"]).run()
+    app.multiselect(key="cat_cities~0").set_value(["Київ"]).run()
     offer = app.button(key="cat_loosen_cat_cities")
     assert offer.label == "Прибрати «Місто: Київ» і побачити 1"
 
@@ -693,13 +795,13 @@ def test_a_filter_to_drop_is_offered_even_when_the_search_has_a_typo(
 def test_the_search_and_filters_survive_a_visit_to_another_page(with_catalog: Path) -> None:
     app = _run("catalog")
     app.text_input(key="cat_q").input("python").run()
-    app.multiselect(key="cat_cities").set_value(["Київ"]).run()
+    app.multiselect(key="cat_cities~0").set_value(["Київ"]).run()
 
     app.switch_page("views/market.py").run()
     app.switch_page("views/catalog.py").run()
 
     assert app.text_input(key="cat_q").value == "python"
-    assert app.multiselect(key="cat_cities").value == ["Київ"]
+    assert app.multiselect(key="cat_cities~0").value == ["Київ"]
 
 
 def test_a_choice_the_refreshed_data_no_longer_offers_is_dropped(with_catalog: Path) -> None:
@@ -710,7 +812,7 @@ def test_a_choice_the_refreshed_data_no_longer_offers_is_dropped(with_catalog: P
     app.run()
 
     assert not app.exception and app.multiselect(key="cat_dirs").value == ["QA"]
-    assert app.slider(key="cat_min_salary").value <= app.slider(key="cat_min_salary").max
+    assert app.slider(key="cat_min_salary~0").value <= app.slider(key="cat_min_salary~0").max
 
 
 def test_a_search_is_ordered_by_relevance_and_the_rest_by_date(with_catalog: Path) -> None:
@@ -841,17 +943,21 @@ def test_home_shows_the_goal_of_the_day_as_a_ring(export: Path) -> None:
     assert "ціль дня: 0/5" in _markdown(app) and "dw-dot-ring" in _markdown(app)
 
 
-def test_home_draws_one_ring_of_the_market_at_a_time_and_the_choice_changes_it(
-    export: Path,
-) -> None:
+def test_the_home_structure_shows_all_three_splits_without_a_switch(export: Path) -> None:
+    app = _run("home")
+    html = _markdown(app)
+
+    assert not any(r.key == "home_share" for r in app.radio)
+    assert html.count('class="dw-dots dw-dot-waffle"') == 3
+    for title in ("Джерела", "Рівні", "Напрямки"):
+        assert f'<div class="dw-fl">{title}</div>' in html
+
+
+def test_home_lists_the_moving_skills_without_a_table(export: Path) -> None:
     app = _run("home")
 
-    assert list(app.radio(key="home_share").options) == ["Джерела", "Рівні", "Напрямки"]
-    first = [e for e in app.get("arrow_vega_lite_chart")]
-    app.radio(key="home_share").set_value("Напрямки").run()
-
-    assert not app.exception
-    assert len(app.get("arrow_vega_lite_chart")) == len(first)  # still one ring, another split
+    assert '<ul class="dw-changes">' in _markdown(app)
+    assert not app.dataframe
 
 
 def test_home_shows_the_pipeline_behind_the_numbers(export: Path) -> None:
