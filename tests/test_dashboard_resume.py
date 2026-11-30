@@ -303,3 +303,28 @@ def test_a_vacancy_without_skills_has_no_match() -> None:
 )
 def test_the_match_is_put_in_words(score: float, matched: int, words: str) -> None:
     assert pr.verdict(score, matched) == words
+
+
+# ---- the level a resume names ------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("text", "level"),
+    [
+        ("Іван Приклад\nMiddle Python Developer\nPython, Django", "middle"),
+        ("Senior QA Engineer", "senior"),
+        ("\n\n  Junior/Middle розробник  \n", "junior"),
+        ("Іван Приклад\nPython, Django", None),
+        ("Іван Приклад\nОсвіта: середня спеціальна\nPython", None),
+        ("Education: junior college", None),
+        ("a\nb\nc\nd\ne\nSenior colleagues praised me", None),  # far from the headline
+        ("I helped our team " + "to ship " * 60 + "and mentored a senior", None),  # a long text
+    ],
+)
+def test_the_level_is_taken_from_the_headline_only(text: str, level: str | None) -> None:
+    assert resume.level_in(text) == level
+
+
+def test_the_known_skills_are_the_names_of_the_dictionary() -> None:
+    names = resume.known_skills()
+
+    assert {"Python", "Django", "Docker"} <= names
+    assert set(resume.skills_in("Python and Django")) <= names

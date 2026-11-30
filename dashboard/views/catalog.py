@@ -7,6 +7,7 @@ import streamlit as st
 
 from jobmarket import dashboard_charts as charts
 from jobmarket import dashboard_data as dd
+from jobmarket import dashboard_profile as pr
 from jobmarket import dashboard_search as search
 from jobmarket import dashboard_theme as theme
 from jobmarket import dashboard_ui as ui
@@ -24,6 +25,11 @@ if catalog is None:
 SINCE = {"будь-коли": 0, "за 1 день": 1, "за 3 дні": 3, "за 7 днів": 7, "за 30 днів": 30}
 EXPERIENCE = {"будь-який": None, "до 1 року": 1, "до 2 років": 2, "до 3 років": 3,
               "до 5 років": 5}  # fmt: skip
+RESUME_MODES = {
+    ui.CAT_OFF: ":material/visibility_off:",
+    ui.CAT_SHOW: ":material/percent:",
+    ui.CAT_ONLY: ":material/verified:",
+}
 DEFAULTS = ui.CATALOG_FILTERS
 SUGGESTIONS = 4  # filters offered for removal when nothing is found
 SEARCH_HELP = (
@@ -58,6 +64,9 @@ options = {
     "cat_skills": dd.skill_options(catalog),
     "cat_cities": dd.city_options(catalog),
 }
+resume: list[str] = st.session_state.get(ui.RESUME_SKILLS) or []
+if st.session_state["cat_resume"] not in RESUME_MODES:  # a click on the chosen one unsets it
+    st.session_state["cat_resume"] = unset("cat_resume")
 top_salary = int(catalog["salary_top"].max()) if catalog["salary_top"].notna().any() else 0
 # the data is refreshed under an open tab: drop what the new catalog no longer offers
 for key, offered in options.items():
@@ -128,6 +137,12 @@ with st.container(key="cat_filters"):
             "Скинути", on_click=clear, args=tuple(DEFAULTS), icon=":material/restart_alt:",
             width="stretch",
         )  # fmt: skip
+    if resume:
+        label("Моє резюме")
+        st.segmented_control(
+            "Моє резюме", list(RESUME_MODES), key="cat_resume", label_visibility="collapsed",
+            format_func=lambda mode: f"{RESUME_MODES[mode]} {mode}",
+        )  # fmt: skip
     with popover:
         st.multiselect(
             "Місто", options["cat_cities"], key="cat_cities", placeholder="Будь-яке",
@@ -151,7 +166,7 @@ latest = catalog["first_listed_on"].max()
 def select(values: dict[str, Any]) -> pd.DataFrame:
     """The vacancies that pass the filters as ``values`` (the keys of ``DEFAULTS``) set them."""
     days = SINCE[values["cat_since"]]
-    return dd.filter_catalog(
+    found = dd.filter_catalog(
         catalog,
         query=values["cat_q"],
         categories=values["cat_dirs"],
@@ -167,6 +182,9 @@ def select(values: dict[str, Any]) -> pd.DataFrame:
         cities=values["cat_cities"],
         max_experience=EXPERIENCE[values["cat_experience"]],
     )
+    if resume and values["cat_resume"] == ui.CAT_ONLY:
+        return pr.fitting(pr.with_match(found, set(resume)))
+    return found
 
 
 now: dict[str, Any] = {name: st.session_state[name] for name in DEFAULTS}
@@ -205,6 +223,8 @@ chosen: list[tuple[bool, str, str, Callable[..., None], tuple[str, ...]]] = [
     (bool(SINCE[now["cat_since"]]), "З'явилась", now["cat_since"], clear, ("cat_since",)),
     (bool(now["cat_sources"]), "Джерело", dd.short_list(now["cat_sources"]), clear,
      ("cat_sources",)),
+    (bool(resume) and now["cat_resume"] == ui.CAT_ONLY, "Резюме", ui.CAT_ONLY, clear,
+     ("cat_resume",)),
 ]  # fmt: skip
 active = [item[1:] for item in chosen if item[0]]
 
@@ -284,21 +304,21 @@ st.write("")
 list_tab, skills_tab, companies_tab = st.tabs(["Вакансії", "Що вимагають", "Компанії"])
 
 with list_tab:
-    if st.session_state.get(ui.RESUME_SKILLS):
-        note, drop = st.columns([8, 3], vertical_alignment="center")
-        note.caption("Збіг у списку порахований із вашим резюме.")
-        drop.button(
-            "Не враховувати резюме", key="cat_forget_resume", width="stretch",
-            on_click=st.session_state.pop, args=(ui.RESUME_SKILLS, None),
-        )  # fmt: skip
-    else:
+    mode = now["cat_resume"]
+    if not resume:
         st.page_link(
             "views/resume.py", label="Додайте резюме, щоб побачити збіг із кожною вакансією →",
             icon=":material/upload_file:",
         )  # fmt: skip
+    elif mode != ui.CAT_OFF:
+        st.caption("Збіг у списку порахований із вашим резюме.")
     demand, skill_table = ui.table("fct_skill_demand_monthly"), ui.table("dim_skill")
     shares = dd.skill_shares(demand, skill_table, month=dd.latest_month(demand))
-    ui.vacancy_list(result, key="cat", profile=ui.owner_profile(), catalog=catalog, shares=shares)
+    ui.vacancy_list(
+        result, key="cat", profile=ui.owner_profile(), catalog=catalog, shares=shares,
+        use_resume=mode != ui.CAT_OFF,
+        order=dd.BY_MATCH if resume and mode == ui.CAT_ONLY else dd.NEWEST,
+    )  # fmt: skip
 
 with skills_tab:
     counts = dd.skill_counts(result, top=15)

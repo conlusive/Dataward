@@ -9,12 +9,14 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402  (after the skip on purpose)
 
 from jobmarket import dashboard_data as dd  # noqa: E402
+from jobmarket import dashboard_memory as memory  # noqa: E402
 from jobmarket import dashboard_profile as pr  # noqa: E402
 from jobmarket import dashboard_resume as dr  # noqa: E402
 from jobmarket import dashboard_ui as ui  # noqa: E402
@@ -1585,7 +1587,7 @@ def test_a_resume_ranks_the_open_vacancies_by_fit(with_catalog: Path) -> None:
         "02 · Підходять частково": "0",  # one shared skill is not enough
         "03 · Зі спільними навичками": "4",
     }
-    assert "SQL · 2" in _markdown(app)  # what is missing, and in how many vacancies
+    assert app.pills(key="res_add").options == ["SQL · 2"]  # missing, and in how many
 
 
 def test_the_uploaded_file_is_dropped_from_the_server_once_read(
@@ -1693,18 +1695,56 @@ def test_removing_the_resume_forgets_its_skills(with_catalog: Path) -> None:
     assert not app.exception and not app.metric and ui.RESUME_SKILLS not in app.session_state
 
 
-def test_the_catalog_counts_the_fit_from_the_resume_until_told_not_to(
+def _in_catalog(app: AppTest, mode: str | None = None) -> AppTest:
+    app = app.switch_page("views/catalog.py").run()
+    if mode is not None:
+        app.segmented_control(key="cat_resume").set_value(mode).run()
+    assert not app.exception, app.exception
+    return app
+
+
+def test_the_catalog_shows_the_fit_from_the_resume_by_default(with_catalog: Path) -> None:
+    app = _in_catalog(_upload(_run("resume")))
+
+    assert app.segmented_control(key="cat_resume").value == ui.CAT_SHOW
+    assert any("з вашим резюме" in c.value for c in app.caption)
+    assert ":material/verified: *збіг 100%" in _row(app, "Senior Python Developer").label
+    assert len(_titles(app, "cat")) == 5  # shown, not filtered
+
+
+def test_the_catalog_can_leave_the_resume_out(with_catalog: Path) -> None:
+    app = _in_catalog(_upload(_run("resume")), ui.CAT_OFF)
+
+    assert "збіг" not in _row(app, "Senior Python Developer").label
+    assert "із вашим резюме" not in _markdown(app)
+    assert not any("з вашим резюме" in c.value for c in app.caption)
+    assert ui.RESUME_SKILLS in app.session_state  # kept for the resume page
+
+
+def test_the_catalog_can_show_only_what_fits_the_resume(with_catalog: Path) -> None:
+    app = _in_catalog(_upload(_run("resume")), ui.CAT_ONLY)
+    assert _titles(app, "cat") == ["Senior Python Developer", "DevOps Engineer"]
+
+    app.button(key="cat_chip_cat_resume").click().run()
+
+    assert not app.exception and len(_titles(app, "cat")) == 5
+    assert app.segmented_control(key="cat_resume").value == ui.CAT_SHOW
+
+
+def test_the_catalog_offers_to_drop_the_resume_filter_when_nothing_is_left(
     with_catalog: Path,
 ) -> None:
-    app = _upload(_run("resume"))
-    app = app.switch_page("views/catalog.py").run()
-    assert any("з вашим резюме" in c.value for c in app.caption)
-    assert "збіг 100%" in _row(app, "Senior Python Developer").label
+    app = _in_catalog(_upload(_run("resume")), ui.CAT_ONLY)
 
-    app.button(key="cat_forget_resume").click().run()
+    app.multiselect(key="cat_dirs").select("QA").run()
 
-    assert not app.exception
-    assert "збіг" not in _row(app, "Senior Python Developer").label
+    assert not app.exception and app.button(key="cat_loosen_cat_resume")
+
+
+def test_the_catalog_has_no_resume_filter_without_a_resume(with_catalog: Path) -> None:
+    app = _run("catalog")
+
+    assert not [x for x in app.segmented_control if x.key == "cat_resume"]
 
 
 def test_the_resume_stays_through_a_visit_to_another_page(with_catalog: Path) -> None:
@@ -1726,3 +1766,244 @@ def test_the_public_copy_matches_a_resume_and_offers_no_saving(
 
     assert _titles(app, "res")
     assert not [b for b in app.button if b.key and b.key.startswith(("res_save", "save_"))]
+
+
+# ---- what the page asks and shows ---------------------------------------------------------------
+def _captions(app: AppTest) -> str:
+    return " ".join(c.value for c in app.caption)
+
+
+def _keys(elements: Any) -> list[str]:
+    return [x.key for x in elements if x.key]
+
+
+def _unnamed_level(export: Path, vacancy_id: str) -> None:
+    path = export / "fct_vacancy_catalog.parquet"
+    frame = pd.read_parquet(path)
+    frame.loc[frame["vacancy_id"] == vacancy_id, "seniority"] = None
+    frame.to_parquet(path, index=False)
+
+
+def test_the_steps_show_where_the_visitor_is(with_catalog: Path) -> None:
+    app = _run("resume")
+    assert "ще не завантажене" in _markdown(app)
+
+    _upload(app)
+
+    assert "навичок: 3" in _markdown(app) and "зі збігом: 4" in _markdown(app)
+    assert "можна уточнити: 2" in _markdown(app)  # the level and the direction
+
+
+def test_the_level_in_the_resume_is_chosen_and_said(with_catalog: Path) -> None:
+    app = _upload(_run("resume"), b"Middle Python Developer\nPython, Django, Docker.")
+
+    assert app.session_state["res_levels"] == ["middle"]
+    assert "із заголовка резюме" in _captions(app)
+    assert _titles(app, "res") == ["Middle Python Engineer", "QA Automation Engineer"]
+
+
+def test_the_page_asks_for_the_level_it_could_not_read(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    assert "Який у вас рівень?" in _captions(app)
+    assert "res_unknown" not in _keys(app.toggle)  # nothing to add to while no level is chosen
+
+
+def test_vacancies_without_a_level_can_be_hidden(with_catalog: Path) -> None:
+    _unnamed_level(with_catalog, "v6")
+    app = _upload(_run("resume"), b"Middle Python Developer\nPython, Django, Docker.")
+    assert "DevOps Engineer" in _titles(app, "res")
+
+    app.toggle(key="res_unknown").set_value(False).run()
+
+    assert "DevOps Engineer" not in _titles(app, "res")
+
+
+def test_a_direction_with_the_most_matches_can_be_picked_with_a_click(
+    with_catalog: Path,
+) -> None:
+    app = _upload(_run("resume"))
+    assert [app.button(key=f"res_dir_{i}").label for i in (0, 1)] == ["DevOps · 1", "Python · 1"]
+
+    app.button(key="res_dir_1").click().run()
+
+    assert not app.exception and app.multiselect(key="res_dirs").value == ["Python"]
+    assert "DevOps Engineer" not in _titles(app, "res")
+    assert "res_dir_0" not in _keys(app.button)  # answered, so not asked again
+
+
+def test_a_missing_skill_can_be_added_with_a_click(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.pills(key="res_add").set_value(["SQL"]).run()
+
+    assert not app.exception and "SQL" in app.multiselect(key="res_pick").value
+    assert "SQL" in app.session_state[ui.RESUME_SKILLS]
+
+
+def test_too_few_skills_are_asked_about(with_catalog: Path) -> None:
+    app = _upload(_run("resume"), b"Python.")
+
+    assert any("замало навичок" in w.value for w in app.warning)
+    assert not _upload(app).warning
+
+
+def test_the_matches_can_be_searched(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.text_input(key="res_q").input("devops").run()
+
+    assert not app.exception and _titles(app, "res") == ["DevOps Engineer"]
+
+
+def test_a_typo_in_the_search_of_the_matches_is_corrected_and_said(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.text_input(key="res_q").input("pyhton").run()
+
+    assert "Senior Python Developer" in _titles(app, "res")
+    assert "показано «python»" in _infos(app)
+
+
+def test_a_search_that_finds_nothing_can_be_cleared(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+    app.text_input(key="res_q").input("qqqqzzzz").run()
+    assert "немає жодної" in _infos(app)
+
+    app.button(key="res_clear").click().run()
+
+    assert not app.exception and len(_titles(app, "res")) == 4
+
+
+def test_a_new_resume_starts_the_choices_afresh(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+    app.multiselect(key="res_dirs").select("QA").run()
+    app.text_input(key="res_q").input("qa").run()
+
+    _upload(app, b"Senior Python Developer\nPython, Django, Docker.")
+
+    assert app.session_state["res_q"] == "" and app.session_state["res_dirs"] == []
+    assert app.session_state["res_levels"] == ["senior"]
+
+
+# ---- the browser remembers the resume -----------------------------------------------------------
+def _remembered(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setattr(ui, "_cookie", lambda name: value if name == memory.COOKIE else None)
+
+
+def _cookie_scripts(app: AppTest) -> list[str]:
+    return [x.value for x in app.html if f"{memory.COOKIE}=" in x.value]
+
+
+def _kept(app: AppTest) -> memory.Remembered | None:
+    (script,) = _cookie_scripts(app)
+    found = re.search(rf"{memory.COOKIE}=([^;]*);", script)
+    return memory.decode(found.group(1) if found else None, dr.known_skills())
+
+
+def test_a_remembered_resume_is_back_after_a_reload(
+    with_catalog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = memory.Remembered(skills=("Django", "Docker", "Python"), directions=("QA",))
+    _remembered(monkeypatch, memory.encode(kept))
+
+    app = _run("resume")
+
+    assert app.multiselect(key="res_pick").value == ["Django", "Docker", "Python"]
+    assert app.multiselect(key="res_dirs").value == ["QA"]
+    assert _titles(app, "res") == ["QA Automation Engineer"]
+
+
+def test_a_damaged_memory_is_ignored(with_catalog: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _remembered(monkeypatch, "%7Bbroken")
+
+    app = _run("resume")
+
+    assert not app.error and not app.metric and ui.RESUME_SKILLS not in app.session_state
+
+
+def test_a_visitor_without_a_resume_gets_no_cookie(with_catalog: Path) -> None:
+    assert not _cookie_scripts(_run("resume"))
+
+
+def test_an_uploaded_resume_and_its_choices_are_remembered(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+    app.multiselect(key="res_dirs").select("QA").run()
+
+    kept = _kept(app)
+
+    assert kept is not None and set(kept.skills) == {"Django", "Docker", "Python"}
+    assert kept.directions == ("QA",)
+
+
+def test_a_resume_not_to_be_remembered_is_erased_from_the_browser(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+
+    app.toggle(key="res_keep").set_value(False).run()
+
+    assert "Max-Age=0" in _cookie_scripts(app)[0]
+    assert _titles(app, "res")  # it still works in this tab
+
+
+MARK = "0123456789abcdef"
+
+
+def test_the_remembered_choices_are_back_too(
+    with_catalog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = memory.Remembered(
+        skills=("Django", "Docker", "Python"), levels=("senior",), remote=True, unnamed=False,
+        ident=MARK,
+    )  # fmt: skip
+    _remembered(monkeypatch, memory.encode(kept))
+
+    app = _run("resume")
+
+    assert app.session_state["res_levels"] == ["senior"]
+    assert app.toggle(key="res_remote").value and not app.toggle(key="res_unknown").value
+    assert _kept(app) == kept  # the visit began on another page, nothing was lost on the way
+
+
+def test_a_removed_resume_is_marked_so_another_tab_cannot_bring_it_back(
+    with_catalog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _remembered(monkeypatch, memory.encode(memory.Remembered(skills=("Python",), ident=MARK)))
+    app = _run("resume")
+
+    app.button(key="res_remove").click().run()
+
+    assert _cookie_scripts(app) == [memory.forget_script(MARK)]
+
+
+def test_a_resume_remembered_again_gets_a_new_mark(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+    first = _kept(app)
+
+    app.toggle(key="res_keep").set_value(False).run()
+    app.toggle(key="res_keep").set_value(True).run()
+    again = _kept(app)
+
+    assert first is not None and again is not None
+    assert first.ident and again.ident and first.ident != again.ident
+
+
+def test_another_upload_gets_a_new_mark(with_catalog: Path) -> None:
+    app = _upload(_run("resume"))
+    first = _kept(app)
+
+    _upload(app, b"Senior Python Developer\nPython, Django, Docker.")
+    second = _kept(app)
+
+    assert first is not None and second is not None and first.ident != second.ident
+
+
+def test_a_removed_resume_is_erased_and_does_not_come_back(
+    with_catalog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _remembered(monkeypatch, memory.encode(memory.Remembered(skills=("Python",))))
+    app = _run("resume")
+
+    app.button(key="res_remove").click().run()
+    app.run()
+
+    assert not app.metric and "Max-Age=0" in _cookie_scripts(app)[0]

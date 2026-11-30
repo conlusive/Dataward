@@ -22,12 +22,16 @@ from functools import lru_cache
 from pathlib import PurePath
 from typing import Final
 
+from jobmarket.silver.text_signals import parse_seniority
 from jobmarket.skills.dictionary import DictionaryExtractor
 from jobmarket.skills.taxonomy import Taxonomy, load_taxonomy
 
 log = logging.getLogger(__name__)
 
 TYPES: Final = ("pdf", "docx", "txt")
+HEADLINE_LINES: Final = 5  # the lines of a resume where its owner's level is looked for
+HEADLINE_CHARS: Final = 300
+_SCHOOLING: Final = re.compile(r"освіт|education", re.IGNORECASE)
 MAX_MB: Final = 5  # the same number as server.maxUploadSize in .streamlit/config.toml
 MAX_BYTES: Final = MAX_MB * 1024 * 1024
 MAX_PAGES: Final = 15
@@ -199,3 +203,20 @@ def skills_in(text: str) -> list[str]:
     counts = extractor.mentions(" ".join(text.split()))
     found = [(taxonomy.skills[skill_id].name, count) for skill_id, count in counts.items()]
     return [name for name, _ in sorted(found, key=lambda item: (-item[1], item[0].casefold()))]
+
+
+def known_skills() -> frozenset[str]:
+    """Every skill name the dictionary knows."""
+    taxonomy, _ = _dictionary()
+    return frozenset(skill.name for skill in taxonomy.skills.values())
+
+
+def level_in(text: str) -> str | None:
+    """The level the headline of a resume names ("Middle Python Developer"), or None.
+
+    Only the first lines are read: further down "senior" and "junior" speak of other people and
+    other times, and a line about schooling is skipped ("середня освіта" is not a middle level).
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()][:HEADLINE_LINES]
+    headline = " ".join(line for line in lines if not _SCHOOLING.search(line))
+    return parse_seniority(headline[:HEADLINE_CHARS])

@@ -21,11 +21,13 @@ from jobmarket import dashboard_icon as dic
 from jobmarket import dashboard_interview as iv
 from jobmarket import dashboard_keys as dk
 from jobmarket import dashboard_mascot as mascot
+from jobmarket import dashboard_memory as memory
 from jobmarket import dashboard_mobile as dmo
 from jobmarket import dashboard_motion as dm
 from jobmarket import dashboard_profile as pr
 from jobmarket import dashboard_progress as pg
 from jobmarket import dashboard_resources as rs
+from jobmarket import dashboard_resume as dr
 from jobmarket import dashboard_sync as sync
 from jobmarket import dashboard_theme as theme
 from jobmarket import dashboard_tips as dtips
@@ -155,11 +157,20 @@ CATALOG_FILTERS: dict[str, Any] = {
     "cat_q": "", "cat_dirs": [], "cat_levels": [], "cat_sources": [], "cat_skills": [],
     "cat_skill_mode": "усі", "cat_salary_only": False, "cat_min_salary": 0, "cat_remote": False,
     "cat_open": True, "cat_since": "будь-коли", "cat_cities": [], "cat_experience": "будь-який",
+    "cat_resume": "показувати збіг",
 }  # fmt: skip
+# what the catalog does with an uploaded resume
+CAT_OFF, CAT_SHOW, CAT_ONLY = (
+    "не враховувати",
+    CATALOG_FILTERS["cat_resume"],
+    "лише ті, що підходять",
+)
 
 
 # the filters of the resume page, kept the same way
-RESUME_FILTERS = ("res_dirs", "res_levels", "res_remote", "res_show")
+RESUME_FILTERS = (
+    "res_dirs", "res_levels", "res_remote", "res_show", "res_unknown", "res_q", "res_keep",
+)  # fmt: skip
 
 
 def keep(*keys: str) -> None:
@@ -254,14 +265,36 @@ def avatar_card() -> None:
             st.page_link("views/practice.py", label=f"Повторити питань: {due} →")
 
 
+def _resume_cookie() -> str | None:
+    """The script that keeps the browser's copy of the resume up to date, or erases it."""
+    loaded = RESUME_SKILLS in st.session_state
+    if loaded and st.session_state.get("res_keep", True):
+        ident = st.session_state.setdefault(RESUME_ID, memory.new_ident())
+        kept = memory.Remembered(
+            ident=ident,
+            skills=tuple(st.session_state[RESUME_SKILLS]),
+            levels=tuple(st.session_state.get("res_levels", [])),
+            directions=tuple(st.session_state.get("res_dirs", [])),
+            remote=bool(st.session_state.get("res_remote", False)),
+            unnamed=bool(st.session_state.get("res_unknown", True)),
+        )
+        return memory.keep_script(memory.encode(kept), ident)
+    if loaded or st.session_state.get(RESUME_FORGOTTEN):
+        return memory.forget_script(st.session_state.get(RESUME_ID, ""))
+    return None  # no resume in this visit: the browser is left alone
+
+
 def scripts() -> None:
-    """Install the shortcuts, page motion, phone drawer and tab icon; they show nothing."""
+    """Install the shortcuts, page motion, phone drawer, tab icon and resume memory; unseen."""
     with st.container(key="dw_scripts"):
         st.html(dk.script(public=public_demo()), unsafe_allow_javascript=True)
         st.html(dm.script(), unsafe_allow_javascript=True)
         st.html(dmo.script(), unsafe_allow_javascript=True)
         st.html(dic.script(), unsafe_allow_javascript=True)
         st.html(dtips.script(), unsafe_allow_javascript=True)
+        cookie = _resume_cookie()
+        if cookie is not None:  # last: coming and going, it moves none of the others
+            st.html(cookie, unsafe_allow_javascript=True)
 
 
 def go_practice(skill: str) -> None:
@@ -462,9 +495,46 @@ def _has(value: Any) -> bool:
     return bool(pd.notna(value))
 
 
-RESUME_SKILLS = "resume_skills"  # the skill names read from the visitor's resume, this tab only
+RESUME_SKILLS = "resume_skills"  # the skill names read from the visitor's resume
+RESUME_FORGOTTEN = "_resume_forgotten"  # removed by the visitor: the browser must forget it too
+RESUME_ID = "_resume_ident"  # the mark of the remembered resume, shared by the tabs that hold it
 OF_RESUME, OF_PROFILE = "резюме", "профілем"  # "збіг із вашим …"
 FIT_TONES = {pr.FITS: "ok", pr.FITS_PARTLY: "warn", pr.FITS_WEAKLY: "neutral"}
+FIT_ICONS = {
+    pr.FITS: ":material/verified:",
+    pr.FITS_PARTLY: ":material/contrast:",
+    pr.FITS_WEAKLY: ":material/radio_button_unchecked:",
+}
+
+
+def _cookie(name: str) -> str | None:
+    """A cookie the browser sent when the tab was opened."""
+    value = st.context.cookies.get(name)
+    return value if isinstance(value, str) else None
+
+
+def recall_resume() -> None:
+    """Once a visit: put back the resume the browser remembers, so a reload does not lose it."""
+    if st.session_state.get("_resume_recalled"):
+        return
+    st.session_state["_resume_recalled"] = True
+    raw = _cookie(memory.COOKIE)
+    if raw is None or RESUME_SKILLS in st.session_state:
+        return
+    kept = memory.decode(raw, dr.known_skills())
+    if kept is None:
+        return
+    st.session_state.update(
+        {
+            RESUME_SKILLS: list(kept.skills),
+            "res_levels": list(kept.levels),
+            "res_dirs": list(kept.directions),
+            "res_remote": kept.remote,
+            "res_unknown": kept.unnamed,
+        }
+    )
+    if kept.ident:
+        st.session_state[RESUME_ID] = kept.ident
 
 
 @dataclass(frozen=True)
@@ -475,9 +545,9 @@ class Mine:
     whose: str
 
 
-def matching(profile: pr.Profile | None) -> Mine | None:
+def matching(profile: pr.Profile | None, use_resume: bool = True) -> Mine | None:
     """What to compare vacancies with: an uploaded resume first, else the profile's skills."""
-    resume = st.session_state.get(RESUME_SKILLS)
+    resume = st.session_state.get(RESUME_SKILLS) if use_resume else None
     if resume:
         return Mine(frozenset(resume), OF_RESUME)
     known = profile.known() if profile is not None else set()
@@ -512,11 +582,18 @@ def _fit(row: Any, mine: Mine) -> str:
     return theme.fit_card(score, words.capitalize(), mine.whose, FIT_TONES[words], have, missing)
 
 
-def vacancy_card(row: Any, *, profile: pr.Profile | None = None, mine: Mine | None = None) -> None:
+def vacancy_card(
+    row: Any,
+    *,
+    profile: pr.Profile | None = None,
+    mine: Mine | None = None,
+    use_resume: bool = True,
+) -> None:
     """One vacancy in full: title, facts, skills (required ones marked) and the links out.
 
-    It says how well the vacancy fits ``mine`` (by default the uploaded resume or the profile's
-    skills); with a ``profile`` it also offers to save the vacancy.
+    It says how well the vacancy fits ``mine`` (by default the uploaded resume, unless
+    ``use_resume`` is off, or else the profile's skills); with a ``profile`` it also offers to
+    save the vacancy.
     """
     # a missing link arrives as NaN, which is truthy: test it explicitly
     other = str(row["url_other"]) if _has(row["url_other"]) and row["url_other"] else ""
@@ -535,7 +612,7 @@ def vacancy_card(row: Any, *, profile: pr.Profile | None = None, mine: Mine | No
         ("Джерело", str(row["source"]) + (" + ще одне оголошення" if other else "")),
     ]  # fmt: skip
     st.markdown(f'<div class="dw-lead">{escape(str(row["title"]))}</div>', unsafe_allow_html=True)
-    mine = mine or matching(profile)
+    mine = mine or matching(profile, use_resume)
     if mine is not None:
         st.markdown(_fit(row, mine), unsafe_allow_html=True)
     st.markdown(theme.facts(rows), unsafe_allow_html=True)
@@ -633,9 +710,10 @@ def _row_label(row: Any, score: float | None) -> str:
     fit = ""
     if score is not None:  # how many of how many: 100% of one skill is not 100% of ten
         fit = f"збіг {score:.0%} ({len(row['have'])} з {len(row['skills'])})"
+        fit = f"{FIT_ICONS[pr.verdict(score, len(row['have']))]} *{fit}*"
     who = " · ".join(plain(x) for x in (company, level) if x)
     # the pay sits in a code span: the theme colours it, and nothing in it needs escaping
-    numbers = " · ".join(x for x in (f"`{pay}`" if pay else "", f"*{fit}*" if fit else "") if x)
+    numbers = " · ".join(x for x in (f"`{pay}`" if pay else "", fit) if x)
     return "\n".join(x for x in (f"**{plain(row['title'])}**", who, numbers) if x)
 
 
@@ -652,6 +730,7 @@ def vacancy_list(
     catalog: pd.DataFrame,
     shares: dict[str, float],
     order: str = dd.NEWEST,
+    use_resume: bool = True,
 ) -> None:
     """Vacancies as a list with the chosen one already open beside it (no clicking into a table).
 
@@ -663,7 +742,7 @@ def vacancy_list(
     if frame.empty:
         st.info("За цими умовами вакансій немає.")
         return
-    me = matching(profile)
+    me = matching(profile, use_resume)
     mine = set(me.skills) if me else set()
     if mine:
         frame = pr.with_match(frame, mine)
@@ -730,7 +809,7 @@ def vacancy_list(
                 width="stretch",
             )  # fmt: skip  (shown on a phone only)
             row = shown.iloc[ids.index(opened)]
-            vacancy_card(row, profile=profile)
+            vacancy_card(row, profile=profile, use_resume=use_resume)
             analysis_block(row, dd.vacancy_analysis(row, catalog, shares), mine)
         st.session_state[f"{key}_picked"] = [
             {

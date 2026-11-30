@@ -2,11 +2,24 @@
 
 ## Unreleased
 
+### Added (the resume stays and the page asks)
+- The resume **survives a reload**: its skill names and the page's choices are kept in a cookie of that
+  browser for 30 days. The file and its text are never kept; the toggle "Пам’ятати на цьому пристрої" (on
+  by default) and "Прибрати резюме" erase it.
+- The resume page shows **three steps** and what is still open, picks the level from the headline and says
+  so, offers the directions that fit best, warns when few skills were found and adds a missing skill by a
+  click.
+- A **search** on the resume page, with typo correction, a button to clear the filters, and icons.
+
+### Changed (the resume in the catalog)
+- The match in the catalog is now **optional**: "Моє резюме" in the filters turns it off, shows it, or
+  leaves only the vacancies that fit. It replaces the button "Не враховувати резюме".
+
 ### Added (a resume against the vacancies)
 - A new public page **Підбір за резюме** (`g r`): upload a PDF, DOCX or TXT, check the skills found in it
   and see the open vacancies ordered by how well they fit, with what the resume has and lacks and the
   skills most often missing. The skills are found by the project's own dictionary, no external service.
-  The file is not kept; only the skill names stay in that browser tab.
+  The file is not kept, only the names of the skills.
 - Limits on the upload: 5 MB (`server.maxUploadSize`, down from Streamlit's 200 MB), 15 pages, caps on
   the text and on what a file may unpack to, 6 seconds for a PDF, 2 at a time, 5 a minute for one tab and
   60 for the site.

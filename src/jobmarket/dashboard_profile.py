@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 import tempfile
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -307,6 +308,36 @@ def with_match(frame: pd.DataFrame, mine: set[str]) -> pd.DataFrame:
         missing=pd.Series([missing for _, _, missing in scored], index=frame.index, dtype=object),
         fit_score=pd.Series(fits, index=frame.index, dtype=float),
     )
+
+
+def verdicts(ranked: pd.DataFrame) -> pd.Series:
+    """The match of each vacancy of ``with_match`` in words; "" when it names no skills."""
+    return pd.Series(
+        [
+            "" if pd.isna(score) else verdict(score, len(have))
+            for score, have in zip(ranked["match"], ranked["have"], strict=True)
+        ],
+        index=ranked.index,
+        dtype=object,
+    )
+
+
+def fitting(frame: pd.DataFrame, wanted: tuple[str, ...] = (FITS, FITS_PARTLY)) -> pd.DataFrame:
+    """The vacancies of ``with_match`` with one of the wanted verdicts, in the same order."""
+    return frame[verdicts(frame).isin(wanted)]
+
+
+def directions(ranked: pd.DataFrame, limit: int = 3) -> list[tuple[str, int]]:
+    """The directions with the most vacancies that fit at least partly, the biggest first."""
+    counts = fitting(ranked)["category"].dropna().astype(str).value_counts()
+    named = [(str(name), int(count)) for name, count in counts.items() if name]
+    return sorted(named, key=lambda item: (-item[1], item[0].casefold()))[:limit]
+
+
+def lacking(ranked: pd.DataFrame, limit: int, nearest: int = 50) -> list[tuple[str, int]]:
+    """The skills most often missing in the ``nearest`` vacancies of ``with_match``."""
+    closest = ranked.sort_values("fit_score", ascending=False).head(nearest)
+    return Counter(name for missing in closest["missing"] for name in missing).most_common(limit)
 
 
 def rank_vacancies(

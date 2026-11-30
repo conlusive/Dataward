@@ -412,3 +412,41 @@ def test_several_vacancies_are_saved_at_once_and_only_new_ones_are_counted() -> 
     again = pr.save_vacancies(profile, [*rows, third], date(2026, 11, 10))
 
     assert (first, again) == (2, 1) and list(profile.saved) == ["v1", "v2", "v3"]
+
+
+# ---- what a ranked list says as a whole ---------------------------------------------------------
+def _ranked(catalog: pd.DataFrame, *mine: str) -> pd.DataFrame:
+    return pr.with_match(catalog[catalog["is_open"]], set(mine))
+
+
+def test_only_the_vacancies_that_fit_at_least_partly_are_kept(catalog: pd.DataFrame) -> None:
+    kept = pr.fitting(_ranked(catalog, "Python", "Django", "Docker"))
+
+    assert _ids(kept) == ["v1", "v6"]
+
+
+def test_the_wanted_verdicts_can_be_named(catalog: pd.DataFrame) -> None:
+    ranked = _ranked(catalog, "Python", "Django", "Docker")
+
+    assert _ids(pr.fitting(ranked, (pr.FITS_WEAKLY,))) == ["v2", "v3"]  # v5 names no skills
+    assert pr.fitting(ranked.iloc[:0]).empty
+
+
+def test_the_directions_of_the_fitting_vacancies_come_biggest_first(
+    catalog: pd.DataFrame,
+) -> None:
+    ranked = _ranked(catalog, "Python", "Django", "Docker")
+
+    assert pr.directions(ranked) == [("DevOps", 1), ("Python", 1)]
+    assert pr.directions(ranked, limit=1) == [("DevOps", 1)]
+    assert pr.directions(_ranked(catalog, "Go")) == []
+
+
+def test_the_missing_skills_are_counted_in_the_nearest_vacancies(
+    catalog: pd.DataFrame,
+) -> None:
+    ranked = _ranked(catalog, "Python", "Django", "Docker")
+    ranked = ranked[ranked["match"].fillna(0) > 0]
+
+    assert pr.lacking(ranked, limit=8) == [("SQL", 2)]
+    assert pr.lacking(ranked, limit=8, nearest=1) == []

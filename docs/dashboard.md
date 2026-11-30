@@ -28,7 +28,7 @@ topic into views. Filters live on the page, in a bar above the list, never in th
 |---|---|---|---|
 | Головна | - | a header with a typed line; four bracketed figures; **Сьогодні**: up to three things to do now (coloured by where they lead) and two rings, the daily goal and readiness; **Ринок зараз**: the breakdown panel (thin stacked bars per day) beside a ring of the market that you switch between source, level and direction; the four biggest **directions** as tiles with a button that opens their vacancies; the top-10 skills and what changed; the three freshest vacancies (with a catalog); **Конвеєр даних**: the health chip, the last runs as squares, when the data was exported, DQ checks passed, SLOs kept, rows in silver | `fct_market_daily`, `fct_skill_demand_monthly`, `dim_skill`, `status.json`, `last_update.json`, the catalog |
 | Каталог | Вакансії / Що вимагають / Компанії | **the vacancies themselves**: a filter bar (search, direction, skills, level and source as pills, and a "Ще фільтри" popover with city, years of experience, all/any skills, only open, only with a salary, remote, minimum salary, when it appeared; the popover title counts what is changed), the set filters as chips that a click removes, four tiles describing the selection, a **list with the vacancy already open beside it** (rows on the left, 15 a page with a pager, each row two lines: title, then company, level, salary and fit; the first vacancy is open at once and a click on a row opens another; no table to click into), the open vacancy's card with the market comparison and a save button, "save the whole page" (all skills, required ones marked, dates, both links when it is on both sites), what the selection asks for, which companies hire, a CSV download (see "Search, order and the resume") | `fct_vacancy_catalog` |
-| Підбір за резюме | - | upload a resume (PDF, DOCX or TXT): the skills found in it (editable), filters for direction, level, remote and how good the fit must be, how many vacancies fit and fit partly, the skills most often missing, and the vacancy list ordered by match with the open card | the catalog, the uploaded file |
+| Підбір за резюме | - | upload a resume (PDF, DOCX or TXT): three steps with the open questions, the skills found in it (editable), a search, filters for direction, level, remote and how good the fit must be, how many vacancies fit and fit partly, the skills most often missing (a click adds one), and the vacancy list ordered by match with the open card; a reload keeps the skills and the choices | the catalog, the uploaded file, the visitor's cookie |
 | Для мене | - | the open vacancies that suit your target, ranked by how well your skills cover them (a required skill counts twice), with what you have and what is missing, a readiness figure, a minimum-match slider and a card with a save button | the catalog, the profile |
 | Збережені | - | saved vacancies by stage (збережено, відгукнувся, співбесіда, оффер, відмова) with a note, edited in a table | the profile |
 | Профіль (the avatar) | - | **your frog**, its level and experience, the streak, a 20-week **activity grid**, what to do next, achievements, and the settings: skills you know and learn, a target (direction, level, minimum salary, remote), a daily goal | the profile file, `dim_skill`, `fct_market_daily` |
@@ -95,8 +95,29 @@ session. Closing either needs a limit in front of the app (a proxy), which the c
 counting twice. "Підходить" from 60 %, "підходить частково" from 35 %, otherwise "підходить слабко", as is
 every vacancy that shares fewer than 2 skills. The order by match also holds back vacancies that name only
 a skill or two and those that share fewer than 3, so 100 % of one skill does not stand above 6 of 8. The
-row shows both ("збіг 75% (6 з 8)") and the card shows what the resume has and what it lacks. While a
-resume is loaded, the vacancy list of the catalog shows the match as well and offers to forget it.
+row shows both ("збіг 75% (6 з 8)"), an icon in the row repeats the verdict, and the card shows what the
+resume has and what it lacks.
+
+**The page.** Three steps at the top (Резюме, Уточнення, Вакансії) say what is done and how many questions
+are open. The page asks instead of guessing in silence: the level read from the resume's headline is chosen
+and said so (a question when there is none), the directions that fit best are offered as buttons, fewer
+than 4 found skills bring a warning, and the skills the nearest vacancies miss can be added by a click.
+Below are a search (with the same typo correction as the catalog), filters for level, direction, remote and
+how good the fit must be, and the vacancies ordered by match.
+
+**In the catalog** the resume is an option. While one is loaded, the filters have "Моє резюме": не
+враховувати, показувати збіг (the default) or лише ті, що підходять (the vacancies at 35 % and more,
+ordered by match).
+
+**Surviving a reload** (`dashboard_memory.py`). "Пам’ятати на цьому пристрої" is on by default and keeps
+the skill names, the chosen levels and directions and the two toggles in a first-party cookie, `dw_resume`,
+for 30 days (SameSite=Lax, Secure over https). It never holds the file or its text. It travels with every
+request to the site, the server reads it once per visit and trusts none of it: a damaged or foreign value
+is ignored, only skills of the dictionary and known levels are taken, and the size and the counts are
+capped (a very long skill list loses its tail). The search and the "Показати" choice are not kept.
+Turning the toggle off or "Прибрати резюме" erases it. Tabs share the cookie, so each remembered resume
+has a random mark and removing it records the mark in `dw_resume_off` (the last 10): another open tab
+that still holds the resume cannot write it back.
 
 ## The profile, the frog and learning
 
@@ -332,8 +353,8 @@ serverless platform such as Vercel). `render.yaml` is a Render Blueprint for the
   вакансіях, Зарплати, Стан системи and Про проєкт. The pages about you (Профіль, Навчання, Практика, Для мене, Збережені), the
   avatar, the undo bar and the "Сьогодні" block do not exist there: they are not hidden but not registered,
   so their URLs do not open, and the shortcuts and the palette do not offer them. The vacancy list is
-  there without a profile: no save button, and no match until the visitor uploads a resume (which lives
-  only in that tab). Run it on your own machine for
+  there without a profile: no save button, and no match until the visitor uploads a resume (whose skills
+  stay in that visitor's own browser). Run it on your own machine for
   the whole product.
 - **Start time.** A cold start on the free plan (a tenth of a CPU) is mostly Python importing. The
   packages belong to root and the server runs as `app`, which cannot write `.pyc` files, so the image

@@ -413,6 +413,11 @@ _PHONE = """
   .st-key-cat_close_open, .st-key-mkt_close_open, .st-key-res_close_open {
     display: block; position: sticky; top: 0;
     z-index: 2; background: var(--bg); padding-bottom: var(--s2); }
+
+  /* the resume page's steps stay in one row, so the answer is not pushed down the screen */
+  .st-key-res_steps { flex-wrap: nowrap; gap: var(--s2); }
+  .st-key-res_steps > div { flex: 1 1 0; min-width: 0; padding: var(--s2); }
+  .st-key-res_steps p { font-size: var(--fs-xs); }
 }
 
 /* touch: a finger needs a target of about 44 px */
@@ -551,8 +556,23 @@ _WORKSPACE = """
 .st-key-cat_filters { border: 1px solid var(--line); background: var(--card);
   padding: var(--s4) var(--s5); margin-bottom: var(--s4); }
 .st-key-cat_filters [data-testid="stVerticalBlock"] { gap: var(--s3); }
-/* the resume page's filters: every level in sight, on as many lines as it takes */
-.st-key-res_levels [data-testid="stButtonGroup"] > div { flex-wrap: wrap; gap: var(--s2); }
+/* the resume page's filters: every choice in sight, on as many lines as it takes */
+.st-key-res_levels [data-testid="stButtonGroup"] > div,
+.st-key-res_add [data-testid="stButtonGroup"] > div,
+.st-key-res_show [data-testid="stButtonGroup"] > div,
+.st-key-cat_resume [data-testid="stButtonGroup"] > div { flex-wrap: wrap; gap: var(--s2); }
+.st-key-res_show button, .st-key-cat_resume button { border-radius: 999px !important; }
+/* apart, each button keeps its whole outline: Streamlit hides the side next to the chosen one */
+.st-key-res_show button[aria-checked="false"],
+.st-key-cat_resume button[aria-checked="false"] { border-color: var(--line) !important; }
+.st-key-res_actions [data-testid="stCheckbox"] { display: flex; align-items: center;
+  min-height: 2.5rem; }
+/* the three steps at the top of the resume page: one small card each, side by side */
+.st-key-res_steps { align-items: stretch; gap: var(--s3); margin-bottom: var(--s2); }
+.st-key-res_steps > div { flex: 1 1 11rem; background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4); }
+.st-key-res_steps [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+.st-key-res_steps p { margin: 0; font-size: var(--fs-sm); line-height: 1.6; }
 /* the resume's drop zone speaks the page's language (Streamlit's own words are English) */
 [class*="st-key-res_file_"] button p { font-size: 0em; }
 [class*="st-key-res_file_"] button p::after { content: "Обрати файл"; font-size: var(--fs-sm); }

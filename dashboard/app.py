@@ -22,6 +22,7 @@ st.set_page_config(
 st.logo(str(STATIC / "wordmark.svg"), size="large", icon_image=str(STATIC / "wordmark.svg"))
 ui.setup()
 ui.keep_data_fresh()  # a hosted copy re-fetches the nightly export (no-op without a URL)
+ui.recall_resume()  # a reload keeps the resume the browser remembers
 
 ui.keep(*ui.CATALOG_FILTERS, *ui.RESUME_FILTERS)  # another page does not reset a search
 personal = not ui.public_demo()  # a profile and what is built on it are for the owner only
