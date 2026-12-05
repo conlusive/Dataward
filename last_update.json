@@ -1,0 +1,60 @@
+{
+  "exported_at": "2026-12-05T15:22:51+00:00",
+  "tables": {
+    "dim_skill": {
+      "bytes": 10579,
+      "rows": 493,
+      "sha256": "1f209e347e067372cbd124a2b8896be05272729f36cdbe452e53f4b0414f0e98"
+    },
+    "fct_market_daily": {
+      "bytes": 58914,
+      "rows": 17412,
+      "sha256": "9009db88a2f1ab537e01847232a38d0fde3230635421c057ae67025ce93ced90"
+    },
+    "fct_salary_by_skill": {
+      "bytes": 4972,
+      "rows": 190,
+      "sha256": "572e49867c5cb3a3ce7111d10e5c711c7f4f00d195ecce8a91b51b8f112da340"
+    },
+    "fct_salary_survey": {
+      "bytes": 6386,
+      "rows": 334,
+      "sha256": "ff250d6a927e1d29573ae331fbb42fdac1a4e94f9db21d1b147d69c9101fdad8"
+    },
+    "fct_skill_demand_monthly": {
+      "bytes": 24011,
+      "rows": 1329,
+      "sha256": "88a3fa25b1135f4be79944c40a5b9dd9d7949bdcaa2964ba87ee355cf4dfd871"
+    },
+    "fct_skill_pairs": {
+      "bytes": 691225,
+      "rows": 23002,
+      "sha256": "cd5e1b53feda8b68ab48ac8ebfdba552393e5411476e1f2694dbb1ea8bdfaed3"
+    },
+    "fct_vacancy_catalog": {
+      "bytes": 900234,
+      "rows": 11346,
+      "sha256": "1585082f4ac4fb050951648f0f6b59e9f6d7a291de4ee9c2a3c2caf0dd3531a2"
+    },
+    "fct_vacancy_daily": {
+      "bytes": 1388751,
+      "rows": 208152,
+      "sha256": "bdb39378819ca5b443a315d183f2c49628fbad47ed65af0ff219505779c15700"
+    },
+    "fct_vacancy_lifetime": {
+      "bytes": 924,
+      "rows": 6,
+      "sha256": "02925dd2dee616de4a4f36a8f54cb6cfa1fb48bd281531260d1ecdff0ced580d"
+    },
+    "ml_features_salary": {
+      "bytes": 1073496,
+      "rows": 288775,
+      "sha256": "0ff222782ca0ddd49b6f71f0e3c94db201458b9d45fe9f788c68ee58acc18019"
+    },
+    "skill_clusters": {
+      "bytes": 4721,
+      "rows": 423,
+      "sha256": "ef62145f5572dc170abaf4b3803c4257bfad6719de9b9ccaccd7f5fc5f35ec0e"
+    }
+  }
+}
