@@ -269,6 +269,23 @@ def market_totals(market: pd.DataFrame) -> pd.DataFrame:
     return daily.sort_values("date").reset_index(drop=True)
 
 
+def day_notes(totals: pd.DataFrame) -> tuple[str, str, str]:
+    """A line under each figure of the last day: the open ones against the day before, the new and
+    the closed against the average of the days before (up to a week). Empty on the first day."""
+    if len(totals) < 2:
+        return "", "", ""
+    delta = int(totals["open_vacancies"].iloc[-1] - totals["open_vacancies"].iloc[-2])
+    sign = "+" if delta > 0 else "\u2212"
+    opened = f"{sign}{fmt_int(abs(delta))} до вчора" if delta else "без змін до вчора"
+    before = totals.iloc[-8:-1]
+    span = "тиждень" if len(before) == 7 else f"{len(before)} дн."
+    return (
+        opened,
+        f"середнє за {span}: {fmt_int(before['new_vacancies'].mean())}",
+        f"середнє за {span}: {fmt_int(before['closed_vacancies'].mean())}",
+    )
+
+
 def open_by_seniority(market: pd.DataFrame) -> pd.DataFrame:
     """Open vacancies by level on the latest day in ``market``, most first.
 

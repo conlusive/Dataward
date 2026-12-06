@@ -199,3 +199,15 @@ def test_a_flow_row_has_closed_on_the_left_new_on_the_right_and_the_numbers_at_t
 def test_a_flow_without_data_is_empty_and_names_are_escaped() -> None:
     assert dots.flow([], [], [], new_colour="#1", closed_colour="#2") == ""
     assert "<b>d</b>" not in dots.flow(["<b>d</b>"], [1], [1], new_colour="#1", closed_colour="#2")
+
+
+def test_a_share_bar_has_a_segment_per_part_as_wide_as_its_share() -> None:
+    html = dots.share_bar([("dou", "#111111", 25.0), ("<b>djinni</b>", "#222222", 75.0)])
+
+    assert html.count("<span") == 2
+    assert "width:25.00%;background:#111111" in html and "width:75.00%;background:#222222" in html
+    assert 'title="dou: 25%"' in html and "<b>djinni</b>" not in html  # the name is escaped
+
+
+def test_a_share_bar_of_nothing_is_nothing() -> None:
+    assert dots.share_bar([]) == "" and dots.share_bar([("dou", "#111111", 0.0)]) == ""

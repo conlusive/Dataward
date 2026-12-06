@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (a clearer home page)
+- **Vacancies by day** opens as lines, one per part (source, level or direction), with a number for each day
+  under the pointer; "Кільце" next to the period keeps the ring of dots.
+- **Структура ринку** is a bar of its parts with the shares and numbers listed under it, instead of squares
+  of 100 dots.
+- The figures of the day say how they moved: the open ones against yesterday, the new and the closed
+  against the average of the week before.
+- The content starts about 50 px from the menu instead of 100, and stays at its side on a wide window.
+
 ### Changed (the accent is the brand orange)
 - The accent is `#E85002`; the three blocks of the figures are silver, orange and graphite; chosen filters,
   the open vacancy and the required skills are orange, so that what is on stands out at a glance.

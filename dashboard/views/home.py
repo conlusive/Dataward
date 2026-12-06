@@ -36,12 +36,13 @@ ui.header(
 totals = dd.market_totals(market)
 last = totals.iloc[-1]
 month = dd.latest_month(demand)
+open_note, new_note, closed_note = dd.day_notes(totals)
 ui.html(
     theme.stats(
         [
-            ("Відкрито", dd.fmt_int(last["open_vacancies"])),
-            ("Нових за день", dd.fmt_int(last["new_vacancies"])),
-            ("Закрито за день", dd.fmt_int(last["closed_vacancies"])),
+            ("Відкрито", dd.fmt_int(last["open_vacancies"]), open_note),
+            ("Нових за день", dd.fmt_int(last["new_vacancies"]), new_note),
+            ("Закрито за день", dd.fmt_int(last["closed_vacancies"]), closed_note),
             ("Джерел", str(market["source"].nunique())),
         ],
         "market",
@@ -99,7 +100,7 @@ def today() -> None:
 if not ui.public_demo():
     today()
 
-# ---- the market now: a metric of each day as a ring, with its own filters ----------------------
+# ---- the market now: a metric of each day as lines or a ring, with its own filters -------------
 ui.section("Ринок зараз", domain="market")
 RING_FILTERS = ("home_sources", "home_levels", "home_cats")
 
@@ -107,11 +108,12 @@ RING_FILTERS = ("home_sources", "home_levels", "home_cats")
 @st.fragment
 def breakdown_panel() -> None:
     """Only this panel reruns when a selector changes."""
-    with ui.card("Вакансії по днях", ui.DAILY_NOTE, boxed=False):
+    with ui.card("Вакансії по днях", ui.DAILY_NOTE_LINES, boxed=False):
         with st.container(horizontal=True, vertical_alignment="bottom"):
             metric = st.selectbox("Що рахувати", list(dd.METRICS), key="home_metric", width=220)
             split = st.selectbox("Ділити за", list(dd.BREAKDOWNS), key="home_split", width=220)
             days = ui.ring_period("home_period")
+            view = ui.daily_view("home_view")
             with st.popover("Фільтри", icon=":material/tune:"):
                 sources_key, levels_key, categories_key = map(ui.popover_key, RING_FILTERS)
                 chosen = ui.market_filters(
@@ -125,7 +127,8 @@ def breakdown_panel() -> None:
         selected = dd.filter_market(
             market, sources=sources, seniorities=levels, categories=categories
         )
-        ui.daily_ring(selected, metric, split, dd.last_days(market, days))
+        draw = ui.daily_lines if view == ui.DAILY_VIEWS[0] else ui.daily_ring
+        draw(selected, metric, split, dd.last_days(market, days))
 
 
 breakdown_panel()
@@ -138,10 +141,11 @@ for title, column_name in SPLITS.items():
     share = dd.latest_shares(market, column_name, top=4)
     share_names, share_colours = charts.series_domain(share["label"].tolist(), keep_order=True)
     share_parts = list(zip(share_names, share_colours, share["value"].tolist(), strict=True))
-    figures.append((title, dots.waffle(share_parts) + dots.key(share_parts)))
+    figures.append((title, dots.share_bar(share_parts) + dots.key(share_parts)))
 ui.html(theme.splits(figures))
 ui.explain(
-    "Відкриті вакансії на останній день. У кожному квадраті 100 крапок: одна — один відсоток."
+    "Відкриті вакансії на останній день. Смуга показує, з чого вони складаються; під нею — "
+    "частка і кількість кожної частини."
 )
 
 # ---- directions: the way into the catalog ---------------------------------------------------

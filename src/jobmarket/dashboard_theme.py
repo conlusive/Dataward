@@ -8,6 +8,7 @@ panel of its own. Text wears light steps of the colours (4.5:1 on a card); a blo
 white; the chart marks keep 3:1 on the card (a test checks it).
 """
 
+from collections.abc import Sequence
 from html import escape
 from typing import Any
 
@@ -58,7 +59,10 @@ _STYLE = """
 .stApp { background-color: var(--bg); font-family: var(--body);
  }
 [data-testid="stHeader"] { background: transparent; }
-.block-container { padding-top: 2rem; padding-bottom: 4rem; max-width: 1400px; }
+/* the page starts close to the menu: Streamlit's own 5rem on each side left a gap of about 100 px
+   between the open page of the menu and the content, and the page stays at the menu's side on a
+   very wide window instead of floating in the middle of it */
+.block-container { padding: 2rem 2rem 4rem; max-width: 1400px; margin-left: 0; margin-right: auto; }
 h1, h2, h3, h4 { font-family: var(--display) !important; }
 
 /* stepped (pixel) corners: the clip removes the four corner squares of the border */
@@ -702,6 +706,8 @@ _CALM = """
 .dw-stat:nth-child(4n + 3) b, .dw-stat:nth-child(4n + 3) em { color: #FFFFFF; }
 .dw-stat i, .dw-leg i { display: none; }
 .dw-stat b { font-size: var(--fs-xl); line-height: 1; color: var(--ink); }
+.dw-stat small { font-size: var(--fs-xs); opacity: 0.8; color: inherit; }
+.dw-stat:nth-child(4n + 1) small, .dw-stat:nth-child(4n + 2) small { color: var(--on-block); }
 .dw-stat em { color: var(--ink-2); white-space: nowrap; letter-spacing: 0.08em; }
 .dw-leg b { border-radius: 50%; }
 
@@ -809,20 +815,17 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 .dw-radial-key { flex: 2 1 12rem; max-width: 22rem; min-width: 0; }
 .dw-radial-note, .dw-radial-day { font-size: var(--fs-xs); color: var(--ink-3); }
 .dw-day { cursor: pointer; }
-/* the market structure: three splits side by side; with less room each is a row, its figure
-   beside its key (under it on a phone), so no split is ever left alone beside a gap */
+/* the market structure: three splits side by side on a wide page, one under another on a narrow
+   one; each is a bar of its parts with the names, shares and numbers listed under it */
 .dw-splits { container-type: inline-size; padding-bottom: 1rem; }
 .dw-split-grid { display: grid; gap: var(--s5) var(--s6); align-items: start; }
 .dw-split { min-width: 0; }
-.dw-split-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); }
-.dw-split-body > .dw-dot-waffle { flex: 0 0 9rem; width: 9rem; margin: var(--s2) auto; }
-.dw-split-body > .dw-key { flex: 1 1 14rem; min-width: 0; }
 @container (min-width: 46rem) {
   .dw-split-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dw-split-body { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-  .dw-split-body > .dw-dot-waffle { flex: none; align-self: center; width: 11rem; }
-  .dw-split-body > .dw-key { flex: none; }
 }
+.dw-sharebar { display: flex; gap: 2px; height: 0.9rem; border-radius: 999px; overflow: hidden;
+  margin: var(--s2) 0 var(--s3); }
+.dw-sharebar span { min-width: 4px; height: 100%; }
 /* skills whose share moved: a plain list, no frame */
 .dw-changes { list-style: none; margin: 0; padding: 0 0 1rem; }
 .dw-changes li { display: flex; justify-content: space-between; gap: var(--s3); margin: 0;
@@ -1127,14 +1130,19 @@ def facts(rows: list[tuple[str, str]]) -> str:
     return f'<dl class="dw-facts">{body}</dl>' if body else ""
 
 
-def stats(items: list[tuple[str, str]], domain: str | None = None) -> str:
-    """Bracketed figures in a row: ``[ ВІДКРИТО: 6 710 ]``; they arrive one after another."""
-    parts = "".join(
-        f'<span class="dw-stat" style="--i:{n}"><i>[</i><em>{escape(label)}:</em>'
-        f"<b>{escape(value)}</b><i>]</i></span>"
-        for n, (label, value) in enumerate(items)
-    )
-    return f'<div class="dw-stats{_domain(domain)}">{parts}</div>'
+def stats(
+    items: Sequence[tuple[str, str] | tuple[str, str, str]], domain: str | None = None
+) -> str:
+    """Figures in a row: a label, a number and, as a third item, a note under the number
+    (what it is set against); they arrive one after another."""
+    parts = []
+    for n, (label, value, *note) in enumerate(items):
+        small = f"<small>{escape(note[0])}</small>" if note and note[0] else ""
+        parts.append(
+            f'<span class="dw-stat" style="--i:{n}"><i>[</i><em>{escape(label)}:</em>'
+            f"<b>{escape(value)}</b>{small}<i>]</i></span>"
+        )
+    return f'<div class="dw-stats{_domain(domain)}">{"".join(parts)}</div>'
 
 
 def pulse(states: list[tuple[str, str]]) -> str:

@@ -113,6 +113,15 @@ def test_home_splits_the_market_by_the_chosen_metric_and_cut(export: Path) -> No
     assert not app.exception
 
 
+def _home_ring() -> AppTest:
+    """The home page showing its days as a ring (it opens with lines)."""
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
+    app.session_state["home_view"] = "Кільце"
+    app.run()
+    assert not app.exception, app.exception
+    return app
+
+
 def _market(export: Path, rows: list[tuple[date, str, str, int]]) -> None:
     """Replace the market history: one row per (day, source, direction, open vacancies)."""
     frame = pd.DataFrame(rows, columns=["date", "source", "category", "open_vacancies"])
@@ -127,7 +136,7 @@ def _spokes(app: AppTest) -> int:
 
 def test_the_home_ring_shows_the_chosen_number_of_days(export: Path) -> None:
     _market(export, [(date(2026, 11, 30) - timedelta(days=i), "dou", "QA", 5) for i in range(20)])
-    app = _run("home")
+    app = _home_ring()
     assert _spokes(app) == 20  # a month is the default
 
     for period, days in (("7 днів", 7), ("14 днів", 14)):
@@ -138,7 +147,7 @@ def test_the_home_ring_shows_the_chosen_number_of_days(export: Path) -> None:
 
 
 def test_the_home_ring_has_its_own_filters_with_tags_and_a_reset(export: Path) -> None:
-    app = _run("home")
+    app = _home_ring()
     assert "<title>02.11 · разом 17" in _markdown(app)
     assert not any(b.label == "Скинути фільтри" for b in app.button)
 
@@ -170,7 +179,7 @@ def test_the_home_ring_reset_puts_new_filter_widgets_in_the_closed_popover(expor
 
 def test_a_day_without_matching_vacancies_stays_in_the_ring_as_zero(export: Path) -> None:
     _market(export, [(date(2026, 11, 1), "dou", "Python", 4), (date(2026, 11, 2), "dou", "QA", 6)])
-    app = _run("home")
+    app = _home_ring()
 
     app.multiselect(key="home_cats~0").select("Python").run()
 
@@ -178,7 +187,7 @@ def test_a_day_without_matching_vacancies_stays_in_the_ring_as_zero(export: Path
 
 
 def test_home_ring_filters_that_match_nothing_say_so(export: Path) -> None:
-    app = _run("home")
+    app = _home_ring()
 
     app.session_state["home_sources~0"] = ["dou"]
     app.multiselect(key="home_cats~0").select("QA").run()  # category QA on DOU: there is none
@@ -948,7 +957,7 @@ def test_the_home_structure_shows_all_three_splits_without_a_switch(export: Path
     html = _markdown(app)
 
     assert not any(r.key == "home_share" for r in app.radio)
-    assert html.count('class="dw-dots dw-dot-waffle"') == 3
+    assert html.count('class="dw-sharebar"') == 3 and 'class="dw-dots dw-dot-waffle"' not in html
     for title in ("Джерела", "Рівні", "Напрямки"):
         assert f'<div class="dw-fl">{title}</div>' in html
 
@@ -1615,8 +1624,8 @@ def test_the_daily_card_speaks_plainly_on_both_pages(export: Path) -> None:
         html = _markdown(app)
 
         assert "Вакансії по днях" in html, page
-        assert "оберіть над кільцем, що рахувати" in html, page  # the tip says what the card is
-        assert '<div class="dw-radial">' in html, page  # the month as a ring of days
+        assert "що рахувати" in html, page  # the tip says what the card is
+        assert ('<div class="dw-radial">' in html) == (page == "market"), page  # home: lines
         key = "home_metric" if page == "home" else "mk_metric"
         assert app.selectbox(key=key).label == "Що рахувати", page
 
@@ -2130,3 +2139,20 @@ def test_a_removed_resume_is_erased_and_does_not_come_back(
     app.run()
 
     assert not app.metric and "Max-Age=0" in _cookie_scripts(app)[0]
+
+
+def test_home_shows_the_days_as_lines_and_the_ring_on_request(export: Path) -> None:
+    app = _run("home")
+
+    assert _spokes(app) == 0 and len(app.get("vega_lite_chart")) >= 1
+    assert app.segmented_control(key="home_view").value == "Лінії"
+
+    app.segmented_control(key="home_view").set_value("Кільце").run()
+
+    assert not app.exception and _spokes(app) > 0
+
+
+def test_the_figures_of_the_home_page_say_how_they_moved(export: Path) -> None:
+    html = _markdown(_run("home"))
+
+    assert "<small>" in html and "до вчора" in html

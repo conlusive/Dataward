@@ -392,6 +392,13 @@ DAILY_NOTE = (  # one explanation for the "vacancies by day" card on the home an
     "за чим ділити (джерело, рівень чи напрямок) і скільки днів показати. Фільтри джерела, рівня "
     "й напрямку звужують, які вакансії рахувати. Поруч — поділ за останній день."
 )
+DAILY_NOTE_LINES = (  # the same card on the home page, which draws lines first
+    "Скільки вакансій було кожного дня за обраний період. Кожна лінія — одна частина числа "
+    "(наприклад, джерело); наведіть на графік (на телефоні торкніться), щоб побачити числа за "
+    "день. Над графіком оберіть, що рахувати (відкриті, нові чи закриті), за чим ділити "
+    "(джерело, рівень чи напрямок) і скільки днів показати. Фільтри джерела, рівня й напрямку "
+    "звужують, які вакансії рахувати. «Кільце» показує те саме променями: один промінь — один день."
+)
 LEVEL_NAMES = {dd.NO_LEVEL: "не вказано"}  # how the market filters show a level
 
 
@@ -443,19 +450,52 @@ def ring_period(key: str) -> int:
     return dd.RING_PERIODS[str(chosen)]
 
 
+DAILY_VIEWS = ("Лінії", "Кільце")
+
+
+def daily_view(key: str) -> str:
+    """The choice of how the days are drawn: lines (the clearest) or a ring of dots."""
+    st.session_state.setdefault(key, DAILY_VIEWS[0])
+    return str(
+        st.segmented_control(
+            "Вигляд", list(DAILY_VIEWS), key=key, required=True, label_visibility="collapsed"
+        )
+    )
+
+
+def _daily_wide(
+    market: pd.DataFrame, metric: str, split: str, dates: list[Any]
+) -> tuple[pd.DataFrame, list[str]] | None:
+    """One metric on each of ``dates``, a column per part of ``split`` (a date with nothing stays
+    as a zero), and the parts in the order of their size; None, said aloud, when nothing is left."""
+    within = market[market["date"].isin(dates)]
+    if within.empty:
+        st.info("За вибраними фільтрами вакансій немає.")
+        return None
+    daily, order = dd.daily_breakdown(within, dd.METRICS[metric], dd.BREAKDOWNS[split])
+    wide = daily.pivot_table(index="date", columns="series", values="value", fill_value=0)
+    return wide.reindex(dates, fill_value=0), order
+
+
+def daily_lines(market: pd.DataFrame, metric: str, split: str, dates: list[Any]) -> None:
+    """One metric of the market on each of ``dates`` as a line per part of ``split``."""
+    drawn = _daily_wide(market, metric, split, dates)
+    if drawn is None:
+        return
+    wide, order = drawn
+    chart(charts.lines(wide[[name for name in order if name in wide]], height=320))
+
+
 def daily_ring(market: pd.DataFrame, metric: str, split: str, dates: list[Any]) -> None:
     """One metric of the market on each of ``dates`` as a ring of dots, split by ``split``.
 
     A date with nothing in ``market`` (the filters left nothing that day) stays as a zero.
     """
-    within = market[market["date"].isin(dates)]
-    if within.empty:
-        st.info("За вибраними фільтрами вакансій немає.")
+    drawn = _daily_wide(market, metric, split, dates)
+    if drawn is None:
         return
-    daily, order = dd.daily_breakdown(within, dd.METRICS[metric], dd.BREAKDOWNS[split])
+    wide, order = drawn
     names, colours = charts.series_domain(order, keep_order=True)
-    wide = daily.pivot_table(index="date", columns="series", values="value", fill_value=0)
-    wide = wide.reindex(dates, fill_value=0)
     parts = [
         (name, colour, wide[name].tolist() if name in wide else [0.0] * len(dates))
         for name, colour in zip(names, colours, strict=True)

@@ -605,3 +605,11 @@ def test_the_heat_of_the_practice_grid_climbs_from_dark_to_the_accent() -> None:
 
     assert steps == sorted(steps)
     assert len(set(charts.HEAT)) == len(charts.HEAT)
+
+
+def test_a_figure_can_carry_a_note_under_its_number() -> None:
+    with_note = t.stats([("Відкрито", "6 710", "+3 до вчора <i>")])
+    without = t.stats([("Відкрито", "6 710")])
+
+    assert "<small>+3 до вчора &lt;i&gt;</small>" in with_note
+    assert "<small>" not in without

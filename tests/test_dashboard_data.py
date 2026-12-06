@@ -964,3 +964,27 @@ def test_the_last_days_are_counted_by_the_calendar_not_by_rows() -> None:
     assert dd.last_days(market, 7) == list(days[[2, 3]])
     assert dd.last_days(market, 30) == list(days[:4])
     assert dd.last_days(market.iloc[:0], 7) == []
+
+
+def _days(open_: list[int], new: list[int], closed: list[int]) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "date": pd.date_range("2026-11-20", periods=len(open_)),
+            "open_vacancies": open_, "new_vacancies": new, "closed_vacancies": closed,
+        }
+    )  # fmt: skip
+
+
+def test_the_figures_of_the_last_day_are_set_against_the_day_and_the_week_before() -> None:
+    totals = _days([100] * 8 + [1110], [10] * 8 + [14], [5] * 8 + [2])
+
+    assert dd.day_notes(totals) == (
+        "+1\u00a0010 до вчора",
+        "середнє за тиждень: 10",
+        "середнє за тиждень: 5",
+    )
+
+
+def test_a_fall_of_open_vacancies_has_a_minus_and_one_day_has_no_notes() -> None:
+    assert dd.day_notes(_days([100, 97], [1, 1], [4, 4]))[0] == "\u22123 до вчора"
+    assert dd.day_notes(_days([100], [1], [1])) == ("", "", "")

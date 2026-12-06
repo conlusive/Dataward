@@ -301,6 +301,22 @@ def key(parts: Sequence[tuple[str, str, float]]) -> str:
     return f'<div class="dw-key">{"".join(rows)}</div>' if rows else ""
 
 
+def share_bar(parts: Sequence[tuple[str, str, float]]) -> str:
+    """Parts of a whole as one bar: a segment per part, as wide as its share. ``parts`` are (name,
+    colour, value); a part that exists keeps a few pixels, however small. Nothing to show gives
+    nothing."""
+    total = sum(max(float(value), 0.0) for _, _, value in parts)
+    if total <= 0:
+        return ""
+    segments = "".join(
+        f'<span style="width:{max(float(value), 0.0) / total * 100:.2f}%;background:{colour}" '
+        f'title="{escape(name)}: {max(float(value), 0.0) / total:.0%}"></span>'
+        for name, colour, value in parts
+        if value > 0
+    )
+    return f'<div class="dw-sharebar" role="presentation">{segments}</div>'
+
+
 def waffle(parts: Sequence[tuple[str, str, float]], *, side: int = 10) -> str:
     """Parts of a whole as a square of dots: 100 dots, each one percent of the whole.
 
