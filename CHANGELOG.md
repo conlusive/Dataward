@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed (search and narrow pages)
+- The search field no longer shows "Press Enter to apply" and the character counter over what is typed; a
+  long placeholder ends with an ellipsis instead of being cut.
+- Below 1100 px a list of vacancies has the whole row and the card of a tapped one covers the screen, as on
+  a phone; beside the list the card was squeezed to about 220 px and its values were cut off.
+- The columns of the skills of a vacancy shrink with the card, so "% ринку" is no longer pushed out of it.
+
 ### Changed (the ring, fewer frames, one name per direction)
 - **Vacancies by day** shows 7, 14 or 30 days; on the home page it also has filters of source, level and
   direction under "Фільтри", the set ones shown as tags with a button that clears them.

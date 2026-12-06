@@ -573,3 +573,16 @@ def test_the_label_of_a_metric_wraps_instead_of_being_cut() -> None:
     rules = _at_every_width(t.css())
 
     assert '[data-testid="stMetricLabel"] *' in rules and "white-space: normal !important" in rules
+
+
+def test_a_text_field_hides_the_hint_and_counter_that_cover_its_text() -> None:
+    css = t.css()
+
+    assert '[data-testid="InputInstructions"] { display: none; }' in css
+    assert '[data-testid="stTextInputField"] { text-overflow: ellipsis; }' in css
+
+
+def test_the_columns_of_a_skill_row_shrink_with_a_narrow_panel() -> None:
+    rule = re.search(r"\.dw-skillrow \{[^}]*\}", t.css())
+
+    assert rule and "minmax(0, 11rem) minmax(1.5rem, 1fr) 5.5rem" in rule.group()

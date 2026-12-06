@@ -114,17 +114,19 @@ def test_the_phone_breakpoint_is_the_one_the_stylesheet_uses() -> None:
     assert f"@media (max-width: {mobile.PHONE_MAX_PX}px)" in css  # the drawer's own rules
 
 
-def test_the_card_of_a_tapped_vacancy_covers_the_screen_only_on_a_phone() -> None:
+def test_the_card_of_a_tapped_vacancy_covers_the_screen_when_two_columns_do_not_fit() -> None:
     css = t.css()
-    phone = css[css.index("a phone: Streamlit") :]  # the rules for a narrow screen
+    block = re.search(r"@media \(max-width: 1100px\) \{.*?\n\}\n", css, re.DOTALL)
+    assert block, "no rules for a page too narrow for a list and a card side by side"
+    phone = block.group()
 
-    # off a phone: a sticky card beside the list, and no "back" button
+    # on a wide page: a sticky card beside the list, and no "back" button
     assert re.search(
         r"\.st-key-cat_detail, \.st-key-mkt_detail, \.st-key-res_detail \{ position: sticky", css
     )
     assert ".st-key-res_close, .st-key-res_close_open {\n  display: none; }" in css
-    # on a phone: a card nobody has tapped is hidden, the tapped one (its button has the key
-    # *_close_open) is fixed over the whole screen
+    # on a narrow one: a card nobody has tapped is hidden, the tapped one (its button has the key
+    # *_close_open) is fixed over the whole screen, and the list has the whole row
     assert re.search(
         r"\.st-key-cat_detail, \.st-key-mkt_detail, \.st-key-res_detail \{ display: none; \}", phone
     )
@@ -133,6 +135,9 @@ def test_the_card_of_a_tapped_vacancy_covers_the_screen_only_on_a_phone() -> Non
         r"\{\s*display: flex; position: fixed"
     )
     assert re.search(tapped, phone)
+    for rows in ("cat_rows", "mkt_rows", "res_rows"):  # the columns of each list stack
+        assert f".st-key-{rows})" in phone
+    assert re.search(r"> \[data-testid=\"stColumn\"\] \{ min-width: 100%; flex-basis: 100%", phone)
 
 
 def test_figures_go_in_pairs_and_every_phone_rule_is_after_the_desktop_ones() -> None:

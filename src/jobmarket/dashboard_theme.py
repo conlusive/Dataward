@@ -145,6 +145,10 @@ button[data-baseweb="tab"] { font-family: var(--display); font-size: var(--fs-md
 button[kind], [data-testid="stDownloadButton"] button, [data-testid="stLinkButton"] a {
   border-radius: var(--r) !important;
 }
+/* Streamlit draws "Press Enter to apply" and a character counter over the right edge of a text
+   field, on top of what is typed; the browser still stops typing at the limit */
+[data-testid="InputInstructions"] { display: none; }
+[data-testid="stTextInputField"] { text-overflow: ellipsis; }
 [data-testid="stDataFrame"] { border: 1px solid var(--line); overflow: hidden; }
 [data-testid="stCaptionContainer"] { color: var(--ink-3); }
 [data-testid="stPageLink"] a { padding: 0.2rem 0; background: transparent;
@@ -403,8 +407,23 @@ _PHONE = """
   .st-key-mkt_bar > [data-testid="stHorizontalBlock"],
   .st-key-res_bar > [data-testid="stHorizontalBlock"] { justify-content: center; }
 
-  /* the card of a tapped vacancy (its "back" button has the key *_close_open) covers the screen;
-     a card nobody has tapped is hidden: below the list it would be a page away */
+  /* the resume page's steps stay in one row, so the answer is not pushed down the screen */
+  .st-key-res_steps { flex-wrap: nowrap; gap: var(--s2); }
+  .st-key-res_steps > div { flex: 1 1 0; min-width: 0; padding: var(--s2); }
+  .st-key-res_steps p { font-size: var(--fs-xs); }
+}
+
+/* a page too narrow for a list and a card side by side (the fixed sidebar takes 300 px of it, and
+   the card was squeezed to about 220 px, its values cut off): the list has the whole row, and the
+   card of a tapped vacancy (its "back" button has the key *_close_open) covers the screen. A card
+   nobody has tapped is hidden: below the list it would be a page away. */
+@media (max-width: 1100px) {
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-cat_rows)
+    > [data-testid="stColumn"],
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-mkt_rows)
+    > [data-testid="stColumn"],
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-res_rows)
+    > [data-testid="stColumn"] { min-width: 100%; flex-basis: 100%; }
   .st-key-cat_detail, .st-key-mkt_detail, .st-key-res_detail { display: none; }
   .st-key-cat_detail:has(.st-key-cat_close_open),
   .st-key-mkt_detail:has(.st-key-mkt_close_open), .st-key-res_detail:has(.st-key-res_close_open) {
@@ -413,11 +432,6 @@ _PHONE = """
   .st-key-cat_close_open, .st-key-mkt_close_open, .st-key-res_close_open {
     display: block; position: sticky; top: 0;
     z-index: 2; background: var(--bg); padding-bottom: var(--s2); }
-
-  /* the resume page's steps stay in one row, so the answer is not pushed down the screen */
-  .st-key-res_steps { flex-wrap: nowrap; gap: var(--s2); }
-  .st-key-res_steps > div { flex: 1 1 0; min-width: 0; padding: var(--s2); }
-  .st-key-res_steps p { font-size: var(--fs-xs); }
 }
 
 /* touch: a finger needs a target of about 44 px */
@@ -436,11 +450,13 @@ _PHONE = """
 """
 
 _WORKSPACE = """
-.dw-skillrow { display: grid; grid-template-columns: 11rem 1fr 7.5rem; gap: var(--s3);
+.dw-skillrow { display: grid; grid-template-columns: minmax(0, 11rem) minmax(1.5rem, 1fr) 5.5rem;
+  gap: var(--s3);
   align-items: center; font-size: var(--fs-sm); margin: 0.25rem 0; }
 .dw-skillrow .dw-bar { height: 8px; background: var(--line); }
 .dw-skillrow .dw-bar span { display: block; height: 100%; background: var(--d-market); }
 .dw-skillrow.req .dw-bar span { background: var(--d-jobs); }
+.dw-skillrow .dw-name { overflow-wrap: anywhere; }
 .dw-skillrow .dw-pct { color: var(--ink-3); text-align: right; }
 .dw-skillrow .dw-name.mine::after { content: " ✓"; color: var(--d-jobs); }
 /* domains: a colour per part of the product, used for the label, the marker and the accent */
