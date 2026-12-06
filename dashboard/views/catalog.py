@@ -105,7 +105,7 @@ with st.container(key="cat_filters"):
     with first:
         label(f"Пошук{theme.tip(SEARCH_HELP)}")
         st.text_input(
-            "Пошук", key="cat_q", placeholder="посада, навичка, компанія, місто",
+            "Пошук", key="cat_q", placeholder="Посада, компанія",
             max_chars=search.MAX_QUERY,
             label_visibility="collapsed", icon=":material/search:",
         )  # fmt: skip

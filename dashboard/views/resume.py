@@ -229,7 +229,7 @@ steps(skills=len(mine), questions=questions, matches=len(ranked))
 with st.container(key="res_filters", border=True):
     st.text_input(
         "Пошук серед відповідних вакансій", key="res_q", max_chars=search.MAX_QUERY,
-        placeholder="посада, навичка, компанія, місто", icon=":material/search:",
+        placeholder="Посада, компанія", icon=":material/search:",
     )  # fmt: skip
     first, second = st.columns(2)
     with first:
