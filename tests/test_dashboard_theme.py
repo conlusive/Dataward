@@ -53,7 +53,7 @@ def test_a_section_label_is_numbered_with_two_digits() -> None:
 
 
 def test_chart_colours_are_four_fixed_ones_and_the_muted_mark_is_not_one_of_them() -> None:
-    assert t.SERIES == ("#7A5AE0", "#2E8FD0", "#C08A10", "#DB5F93")  # passed the validator
+    assert t.SERIES == ("#E85002", "#2E8FD0", "#2FB5A3", "#E3C34F")  # orange leads
     assert t.MUTED_MARK not in t.SERIES and len(set(t.SERIES)) == 4
     assert all(re.fullmatch(r"#[0-9A-F]{6}", colour) for colour in (*t.SERIES, t.ACCENT, t.BG))
 
@@ -86,8 +86,8 @@ def test_the_page_is_near_black_like_githubs_and_the_text_light() -> None:
 
 
 def test_a_block_has_the_ink_that_reads_on_it() -> None:
-    assert _contrast(t.ON_BLOCK, t.POWDER) >= 7 and _contrast(t.ON_BLOCK, t.LAVENDER) >= 6
-    assert _contrast("#FFFFFF", t.VIOLET) >= 7  # the violet block and the open menu page: white
+    assert _contrast(t.ON_BLOCK, t.SILVER) >= 7 and _contrast(t.ON_BLOCK, t.ACCENT) >= 4.5
+    assert _contrast("#FFFFFF", t.GRAPHITE) >= 7  # the graphite block: white
 
 
 def test_skill_tags_mark_the_required_ones_and_escape_the_text() -> None:
@@ -113,10 +113,10 @@ def test_the_style_is_soft_signal_a_heavy_grotesque_dot_numbers_and_three_colour
     css = t.css()
 
     assert "'Inter'" in css and "'Doto'" in css and "font-weight: 800" in css
-    assert (t.POWDER, t.LAVENDER, t.VIOLET) == ("#C0D8E6", "#A78BFA", "#5B3FB5")  # three colours
-    assert t.ACCENT == "#A78BFA"  # the violet step that reads as text on dark
-    assert _contrast(t.ACCENT, t.CARD) >= 6  # well over the 4.5 that small text needs
-    assert f"--powder: {t.POWDER}" in css and f"--violet: {t.VIOLET}" in css
+    assert (t.SILVER, t.ACCENT, t.GRAPHITE) == ("#A7A7A7", "#E85002", "#333333")  # three colours
+    assert _contrast(t.ACCENT, t.CARD) >= 4.5  # what small text needs
+    assert f"--silver: {t.SILVER}" in css and f"--graphite: {t.GRAPHITE}" in css
+    assert "--powder" not in css and "--violet" not in css and "--lavender" not in css
     assert "clip-path: polygon" not in css  # no stepped corners
     assert 'content: "$ "' not in css and 'content: "// "' not in css  # no terminal props
     assert "counter(dw-sec, decimal-leading-zero)" in css  # sections number themselves
@@ -329,9 +329,8 @@ def test_the_toolbar_of_tables_and_charts_is_hidden_everywhere() -> None:
     assert '[data-testid="stElementToolbar"]' in css and "display: none !important" in css
 
 
-def test_every_part_of_the_product_wears_the_same_violet() -> None:
+def test_every_part_of_the_product_wears_the_same_orange() -> None:
     # one colour, so that the menu, the labels and the marks read as one system, not as four themes
-    assert t.LAVENDER == t.ACCENT  # the colour that replaced the lavender is the accent's violet
     assert set(t.DOMAINS.values()) == {t.ACCENT}
     assert set(t.DOMAINS) == {"jobs", "grow", "market", "system"}  # the names stay
 
@@ -341,7 +340,7 @@ def test_the_open_page_of_the_menu_has_no_colour_only_a_quiet_pill() -> None:
 
     assert 'a[aria-current="page"] {\n  background: rgba(255, 255, 255, 0.09) !important; }' in css
     assert 'a[aria-current="page"] * {\n  color: var(--ink) !important; font-weight: 600; }' in css
-    assert 'a[aria-current="page"] { background: var(--lavender)' not in css
+    assert 'a[aria-current="page"] { background: var(--accent)' not in css
     assert "border-left-color: var(--dom, var(--accent)) !important" not in css
 
 
@@ -456,7 +455,8 @@ def test_nothing_on_a_dark_page_keeps_a_light_theme_colour() -> None:
     css = t.css()
 
     assert "251, 243, 225" not in css  # the cream of the old page
-    assert "background: var(--accent) !important" not in css  # white text on a light violet
+    tag = css.split('[data-baseweb="tag"] {', 1)[1].split("}", 1)[0]
+    assert "color: #FFFFFF !important" not in tag  # white on the orange would be 3.8:1
 
 
 def test_the_foot_of_the_menu_shows_only_the_age_of_the_data() -> None:
@@ -586,3 +586,22 @@ def test_the_columns_of_a_skill_row_shrink_with_a_narrow_panel() -> None:
     rule = re.search(r"\.dw-skillrow \{[^}]*\}", t.css())
 
     assert rule and "minmax(0, 11rem) minmax(1.5rem, 1fr) 5.5rem" in rule.group()
+
+
+def test_a_chosen_filter_is_the_accent_with_dark_ink_so_it_reads_at_a_glance() -> None:
+    css = t.css()
+    tag = css.split('[data-baseweb="tag"] {', 1)[1].split("}", 1)[0]
+    pills = re.search(r'\[data-testid="stBaseButton-pillsActive"\] \{ background[^}]*\}', css)
+
+    assert "background: var(--accent) !important" in tag and "color: var(--on-block)" in tag
+    assert pills and "background: var(--accent) !important" in pills.group()
+    assert "color: var(--on-block) !important" in pills.group()
+
+
+def test_the_heat_of_the_practice_grid_climbs_from_dark_to_the_accent() -> None:
+    from jobmarket import dashboard_charts as charts
+
+    steps = [_luminance(colour) for colour in charts.HEAT]
+
+    assert steps == sorted(steps)
+    assert len(set(charts.HEAT)) == len(charts.HEAT)

@@ -433,7 +433,7 @@ def stacked_bars(
     return _finish(bars, height)
 
 
-HEAT = ("#21262D", "#3B2F6B", "#5B3FB5", "#7A5AE0", "#A78BFA")  # no answers, then four steps
+HEAT = ("#21262D", "#4A2A18", "#8C3F14", "#C24A06", "#F26A21")  # no answers, then four steps
 _WEEKDAY_LABELS = "['Пн','Вт','Ср','Чт','Пт','Сб','Нд']"
 
 

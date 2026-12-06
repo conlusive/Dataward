@@ -205,15 +205,17 @@ all.
 ## The look
 
 "Soft signal" (`dashboard_theme.py`, `dashboard_dots.py`, `.streamlit/config.toml`), after the owner's two
-references: a three-colour study (powder blue and two violets) and a dot-matrix dashboard.
+references: a three-colour study and a dot-matrix dashboard; the colours are now the owner's brand palette
+(orange, silver and graphite greys).
 
 - **Page**: GitHub's dark canvas (`#0D1117`) with dark cards (`#161B22`), a hairline (`#30363D`) and 22 px
-  corners. The menu has no panel of its own: it sits on the page, and the open page is a violet pill.
-- **Colour**: powder `#C0D8E6`, violet `#A78BFA` (the accent) and deep violet `#5B3FB5` are worn as whole blocks (the row of
-  figures, the chosen vacancy, the required skills): dark ink on the first two, white on the violet. Small
-  text wears light steps (the accent `#A78BFA` and the four colours of the parts of the product below; a
-  test checks 4.5:1 on the card). The
-  chart marks are `#7A5AE0`, `#2E8FD0`, `#C08A10` and `#DB5F93`, validated in dark mode.
+  corners. The menu has no panel of its own: it sits on the page, and the open page is a quiet grey pill.
+- **Colour**: silver `#A7A7A7`, the brand orange `#E85002` (the accent) and graphite `#333333` are worn as
+  whole blocks (the row of figures): dark ink on the first two, white on the graphite. The accent is also
+  the colour of what is chosen (a pill, a tag, the open vacancy's border and tint, the required skills) and
+  of small text (links, labels; a test checks 4.5:1 on the card). The chart marks are `#E85002`,
+  `#2E8FD0`, `#2FB5A3` and `#E3C34F`; each keeps 3:1 on the card (a test), but they were not run through a
+  palette validator. The practice grid climbs from dark to orange.
 - **A phone**: the menu is a solid drawer, as GitHub's is (the page colour, a hairline on its edge); the top
   bar is solid too. It holds the mark and a burger on the right; the open menu closes with a cross of the
   same size on the same line. Both are bare drawn icons with no box round them (a 2.75 rem tap area that
@@ -257,9 +259,9 @@ references: a three-colour study (powder blue and two violets) and a dot-matrix 
   image overwrites Streamlit's `favicon.png` with ours (`Dockerfile.dashboard`), and a script does the
   same for a local run: it removes the icon links and adds a PNG one and an `apple-touch-icon` from
   `/app/static` (`enableStaticServing`). The address carries a hash of the icon. `page_icon` is not set.
-- **Colour by part of the product**: one, the accent violet `#A78BFA` (it was a paler lavender, `#B7A3EA`, until the status pill's violet looked better). The four parts (vacancies, learning,
+- **Colour by part of the product**: one, the accent orange `#E85002` (it was a violet until the owner's palette of 2026-12-06). The four parts (vacancies, learning,
   analytics, the system) each had a colour, and that read as four themes; now the menu group names, the
-  labels above the titles, the section marks and the rings wear the same violet, and the open page of
+  labels above the titles, the section marks and the rings wear the same orange, and the open page of
   the menu has no colour at all: white, bold, on a quiet grey pill. `DOMAINS` in the theme keeps the
   four names, so a part can be given its own colour again in one place. Not the chart series colours.
 - **The mark is black and white**: the wordmark and the tab icon are the rising bars and a stop in the

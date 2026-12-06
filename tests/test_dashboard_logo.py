@@ -18,7 +18,7 @@ def test_the_wordmark_spells_the_name_in_a_pixel_grid() -> None:
     assert svg.startswith("<svg") and 'aria-label="Dataward"' in svg
     assert 'shape-rendering="crispEdges"' in svg  # no blurred pixels
     assert t.INK in svg and logo.GREY in svg  # DATA in ink, WARD in grey: black and white
-    assert t.ACCENT not in svg and t.VIOLET not in svg
+    assert t.ACCENT not in svg and t.SILVER not in svg
 
 
 def test_every_letter_is_a_5_by_7_grid_of_pixels() -> None:
@@ -128,6 +128,6 @@ def test_the_calm_wordmark_is_real_text_with_the_rising_bars_and_is_committed() 
 
     assert svg.count("<rect") == len(logo.BARS) and ">Dataward</text>" in svg
     assert 'aria-label="Dataward"' in svg and t.INK in svg
-    assert t.ACCENT not in svg and t.VIOLET not in svg  # black and white
+    assert t.ACCENT not in svg and t.SILVER not in svg  # black and white
     assert "&lt;b&gt;" in logo.calm_wordmark_svg("<b>")  # a name is escaped
     assert (logo.STATIC / "wordmark.svg").read_text(encoding="utf-8") == svg

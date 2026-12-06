@@ -1,11 +1,11 @@
 """The dashboard's look: colour tokens, one stylesheet and small HTML pieces.
 
 No Streamlit import here, so the pieces are tested directly. The look is "soft signal" on GitHub's
-dark surface: a near-black page, dark cards with a hairline, three bright colours worn as whole
-blocks (powder blue, violet, deep violet), a heavy grotesque for titles, small capitals with wide
+dark surface: a near-black page, dark cards with a hairline, three colours worn as whole
+blocks (silver, orange, graphite), a heavy grotesque for titles, small capitals with wide
 tracking for labels, and numbers and figures made of dots (``dashboard_dots``). The menu has no
 panel of its own. Text wears light steps of the colours (4.5:1 on a card); a block wears dark ink or
-white; the chart marks were checked with the dataviz palette validator in dark mode.
+white; the chart marks keep 3:1 on the card (a test checks it).
 """
 
 from html import escape
@@ -18,27 +18,27 @@ GRID = "#21262D"  # chart grid, unlit dots, tracks of meters
 INK = "#E6EDF3"
 INK_2 = "#C9D1D9"
 INK_3 = "#8B949E"  # muted text: 5.9:1 on the card
-POWDER = "#C0D8E6"  # three bright colours, worn as whole blocks (dark ink on them)
-LAVENDER = "#A78BFA"  # the violet of the accent (the name is from the colour it replaced)
-VIOLET = "#5B3FB5"  # a block and the open page: white text on it
-ON_BLOCK = "#0D1117"  # the ink of a powder or violet block
-ACCENT = "#A78BFA"  # links, labels, lit dots: the violet step that reads on dark (6:1)
+SILVER = "#A7A7A7"  # three colours, worn as whole blocks: this one with dark ink on it
+GRAPHITE = "#333333"  # a block and the open menu page: white text on it
+ON_BLOCK = "#0D1117"  # the ink of a silver or orange block
+ACCENT = "#E85002"  # the brand orange: links, labels, lit dots, chosen filters (4.7:1 on a card)
 
-# Chart colours, in a fixed order (an entity keeps its colour whatever the filter shows). All four
-# passed the palette validator in dark mode on the card; a chart never needs a fifth (the tail is
-# folded into "Інші"). Violet, blue, gold and rose; the violet of the accent leads.
-SERIES = ("#7A5AE0", "#2E8FD0", "#C08A10", "#DB5F93")
+# Chart colours, in a fixed order (an entity keeps its colour whatever the filter shows). A chart
+# never needs a fifth (the tail is folded into "Інші"). Orange, blue, teal and yellow; the orange of
+# the accent leads. They differ in hue and in lightness, so that they stay apart for people who see
+# few colours.
+SERIES = ("#E85002", "#2E8FD0", "#2FB5A3", "#E3C34F")
 SOURCE_ORDER = ("dou", "djinni")  # the sources always wear the first two colours in this order
 MARK = SERIES[0]  # one-series bars and lines
 # The parts of the product (vacancies, learning, analytics, the system) used to have a colour each;
-# that read as four themes, so they all wear one: the violet of the accent, which is also the colour
+# that read as four themes, so they all wear one: the orange of the accent, which is also the colour
 # of the second block of a row. The names stay, so that a part can be given its own colour again in
 # one place. Small text wears them (a test checks 4.5:1 on the card); the page tints them itself.
 DOMAINS = {  # a colour per part of the product
-    "jobs": LAVENDER,
-    "grow": LAVENDER,
-    "market": LAVENDER,
-    "system": LAVENDER,
+    "jobs": ACCENT,
+    "grow": ACCENT,
+    "market": ACCENT,
+    "system": ACCENT,
 }  # fmt: skip
 MUTED_MARK = "#6E7681"  # context marks next to an emphasised one (3:1 on the card)
 
@@ -317,17 +317,17 @@ _BLOCKS = """
 [data-baseweb="select"]:not(:has([data-baseweb="tag"])) > div { border-style: dashed !important; }
 [data-baseweb="select"]:has([data-baseweb="tag"]) > div { border-color: var(--accent) !important;
   background: color-mix(in srgb, var(--accent) 8%, transparent) !important; }
-[data-baseweb="tag"] { background: var(--violet) !important; color: #FFFFFF !important;
+[data-baseweb="tag"] { background: var(--accent) !important; color: var(--on-block) !important;
   border-radius: var(--r) !important; }
-[data-baseweb="tag"] span { color: #FFFFFF !important; }
-button[kind="pillsActive"] { background: var(--violet) !important; color: #FFFFFF !important;
-  border-color: var(--violet) !important; }
+[data-baseweb="tag"] span { color: var(--on-block) !important; }
+button[kind="pillsActive"] { background: var(--accent) !important;
+  color: var(--on-block) !important; border-color: var(--accent) !important; }
 button[kind="pills"], button[kind="pillsActive"],
 [data-testid="stBaseButton-pills"], [data-testid="stBaseButton-pillsActive"] {
   border-radius: var(--r) !important; border-width: 2px !important; }
-[data-testid="stBaseButton-pillsActive"] { background: var(--violet) !important;
-  color: #FFFFFF !important; border-color: var(--violet) !important; }
-[data-testid="stBaseButton-pillsActive"] * { color: #FFFFFF !important; }
+[data-testid="stBaseButton-pillsActive"] { background: var(--accent) !important;
+  color: var(--on-block) !important; border-color: var(--accent) !important; }
+[data-testid="stBaseButton-pillsActive"] * { color: var(--on-block) !important; }
 .dw-active { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
   margin: 0.4rem 0 1rem; font-size: var(--fs-xs); }
 .dw-active .dw-tag { border: 2px solid var(--accent); color: var(--accent);
@@ -366,7 +366,7 @@ button[kind="pills"], button[kind="pillsActive"],
 .dw-fl { font-family: var(--display); font-size: var(--fs-md); color: var(--ink-2);
   margin-bottom: 0.3rem; }
 .dw-badge { display: inline-block; min-width: 1.3rem; padding: 0 0.35rem; margin-left: 0.5rem;
-  background: var(--violet); color: #FFFFFF; text-align: center; font-size: var(--fs-xs); }
+  background: var(--accent); color: var(--on-block); text-align: center; font-size: var(--fs-xs); }
 """
 
 _PHONE = """
@@ -693,12 +693,12 @@ _CALM = """
 .dw-stat { flex: 1 1 9rem; flex-direction: column; align-items: flex-start; gap: var(--s2);
   padding: var(--s4); min-width: 0; border-radius: var(--r); border: 0; color: var(--ink);
   background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-.dw-stat:nth-child(4n + 1) { background: var(--powder); box-shadow: none; }
-.dw-stat:nth-child(4n + 2) { background: var(--lavender); box-shadow: none; }
+.dw-stat:nth-child(4n + 1) { background: var(--silver); box-shadow: none; }
+.dw-stat:nth-child(4n + 2) { background: var(--accent); box-shadow: none; }
 .dw-stat:nth-child(4n + 1), .dw-stat:nth-child(4n + 2) { color: var(--on-block); }
 .dw-stat:nth-child(4n + 1) b, .dw-stat:nth-child(4n + 1) em,
 .dw-stat:nth-child(4n + 2) b, .dw-stat:nth-child(4n + 2) em { color: var(--on-block); }
-.dw-stat:nth-child(4n + 3) { background: var(--violet); box-shadow: none; color: #FFFFFF; }
+.dw-stat:nth-child(4n + 3) { background: var(--graphite); box-shadow: none; color: #FFFFFF; }
 .dw-stat:nth-child(4n + 3) b, .dw-stat:nth-child(4n + 3) em { color: #FFFFFF; }
 .dw-stat i, .dw-leg i { display: none; }
 .dw-stat b { font-size: var(--fs-xl); line-height: 1; color: var(--ink); }
@@ -711,11 +711,10 @@ _CALM = """
 button[kind="pills"], button[kind="pillsActive"], [data-testid="stBaseButton-pills"],
 [data-testid="stBaseButton-pillsActive"] { border-radius: 999px !important;
   border-width: 1px !important; }
-.dw-chip.req { background: var(--powder); border-color: var(--powder); color: var(--on-block); }
 .dw-xp, .dw-meter, .dw-skillrow .dw-bar { border-radius: 999px; background: var(--grid);
   overflow: hidden; }
 .dw-xp span, .dw-meter span, .dw-skillrow .dw-bar span { border-radius: 999px; }
-.dw-meter span { background: var(--lavender); }
+.dw-meter span { background: var(--accent); }
 .dw-pulse span { border-radius: 50%; width: 10px; height: 10px; }
 
 /* the menu has no panel: it sits on the page; the open page is a quiet, squarish block */
@@ -730,7 +729,7 @@ button[kind="pills"], button[kind="pillsActive"], [data-testid="stBaseButton-pil
 [data-testid="stNavSectionHeader"] { padding-left: 0.9rem;
   color: var(--dom, var(--ink-3)); }
 .st-key-dw_avatar { background: transparent; }
-.dw-avatar-pic { border-radius: 50%; border-width: 1px; background: var(--powder); }
+.dw-avatar-pic { border-radius: 50%; border-width: 1px; background: var(--silver); }
 
 /* a select shows its whole value, and its list is as wide as its longest option */
 [data-baseweb="select"] div[value], [data-baseweb="select"] [role="combobox"] {
@@ -744,14 +743,6 @@ button[data-baseweb="tab"] { font-family: var(--body); font-weight: 600; }
 .st-key-cat_rows button, .st-key-mkt_rows button, .st-key-res_rows button {
   border-radius: 16px !important;
   border-width: 1px; }
-.st-key-cat_rows button[kind="primary"], .st-key-mkt_rows button[kind="primary"],
-.st-key-res_rows button[kind="primary"] {
-  background: var(--powder); border-color: var(--powder); }
-.st-key-cat_rows button[kind="primary"] p, .st-key-mkt_rows button[kind="primary"] p,
-.st-key-cat_rows button[kind="primary"] p strong,
-.st-key-mkt_rows button[kind="primary"] p strong, .st-key-res_rows button[kind="primary"] p,
-.st-key-res_rows button[kind="primary"] p strong {
-  color: var(--on-block); }
 .st-key-dw_undo { border-radius: var(--r); border-width: 1px; }
 #dw-overlay { background: rgba(1, 4, 9, 0.72); }
 #dw-overlay .dw-box { border: 0; border-radius: var(--r);
@@ -1001,8 +992,8 @@ def css() -> str:
         f":root {{ --bg: {BG}; --card: {CARD}; --line: {LINE}; --ink: {INK}; --ink-2: {INK_2};"
         f" --ink-3: {INK_3}; --accent: {ACCENT}; --cursor: {SERIES[1]}; --ok: #3FB950;"
         f" --warn: #D29922; --bad: #F85149; --grid: {GRID}; --line-2: #484F58; --r: 22px;"
-        f" --on-block: {ON_BLOCK}; --powder: {POWDER}; --lavender: {LAVENDER};"
-        f" --violet: {VIOLET}; --dots: {FONT_DOTS};"
+        f" --on-block: {ON_BLOCK}; --silver: {SILVER};"
+        f" --graphite: {GRAPHITE}; --dots: {FONT_DOTS};"
         f" --dot-rest: {GRID};"
         f" --body: {FONT_BODY}; --display: {FONT_DISPLAY};"
         f" --fs-xs: 0.75rem; --fs-sm: 0.85rem; --fs-md: 1rem; --fs-lg: 1.25rem; --fs-xl: 1.75rem;"

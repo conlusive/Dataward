@@ -1,16 +1,16 @@
 # The dashboard's look (read when `streamlit run` starts in the repository root; the dashboard image
-# copies this file too). "Soft signal": GitHub's dark surface, powder, violet and deep violet, a heavy grotesque. The chart
-# colours were checked with the dataviz palette validator on the white card.
+# copies this file too). "Soft signal": GitHub's dark surface, the brand orange with silver and graphite, a heavy
+# grotesque. The chart colours keep 3:1 on the card.
 [theme]
 base = "dark"
-primaryColor = "#A78BFA"
+primaryColor = "#E85002"
 backgroundColor = "#0D1117"
 secondaryBackgroundColor = "#161B22"
 textColor = "#E6EDF3"
 borderColor = "#30363D"
 dataframeBorderColor = "#30363D"
 dataframeHeaderBackgroundColor = "#161B22"
-linkColor = "#A78BFA"
+linkColor = "#E85002"
 greenColor = "#3FB950"
 orangeColor = "#D29922"
 redColor = "#F85149"
@@ -26,7 +26,7 @@ codeFont = "JetBrains Mono, ui-monospace, monospace"
 headingFontWeights = [800, 800, 700, 700, 700, 700]
 metricValueFontSize = "1.75rem"
 metricValueFontWeight = 600
-chartCategoricalColors = ["#7A5AE0", "#2E8FD0", "#C08A10", "#DB5F93"]
+chartCategoricalColors = ["#E85002", "#2E8FD0", "#2FB5A3", "#E3C34F"]
 
 [server]
 # dashboard/static (the logo and the tab icons) is served at /app/static, see dashboard_icon.py

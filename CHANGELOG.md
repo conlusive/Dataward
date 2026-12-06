@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed (the accent is the brand orange)
+- The accent is `#E85002`; the three blocks of the figures are silver, orange and graphite; chosen filters,
+  the open vacancy and the required skills are orange, so that what is on stands out at a glance.
+- Chart marks are orange, blue, teal and yellow, and the practice grid climbs from dark to orange.
+
 ### Fixed (search and narrow pages)
 - The search field no longer shows "Press Enter to apply" and the character counter over what is typed; a
   long placeholder ends with an ellipsis instead of being cut.
