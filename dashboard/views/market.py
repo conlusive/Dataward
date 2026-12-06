@@ -13,7 +13,9 @@ ui.header(
 
 market = ui.table("fct_market_daily")
 
-DEFAULTS: dict[str, list[str]] = {"mk_sources": [], "mk_levels": [], "mk_cats": []}
+DEFAULTS: dict[str, list[str]] = {
+    "mk_sources": [], "mk_levels": [], "mk_cats": [], "mk_groups": [],
+}  # fmt: skip
 for key, value in DEFAULTS.items():
     st.session_state.setdefault(key, list(value))
 
@@ -24,14 +26,18 @@ def reset_filters() -> None:
 
 
 ui.section("Фільтри")
-chosen = ui.market_filters(market, ("mk_sources", "mk_levels", "mk_cats"), st.columns([2, 5, 3]))
-(_, sources), (_, levels), (_, categories) = chosen
+chosen = ui.market_filters(
+    market, ("mk_sources", "mk_levels", "mk_cats"), st.columns([2, 5, 3]), group_key="mk_groups"
+)
+(_, sources), (_, levels), (_, groups), (_, categories) = chosen
 active = ui.filter_tags(chosen)
 ui.html(theme.active_filters(active))
 if active:
     st.button("Скинути фільтри", on_click=reset_filters)
 
-selected = dd.filter_market(market, sources=sources, categories=categories, seniorities=levels)
+selected = dd.filter_market(
+    market, sources=sources, categories=categories, seniorities=levels, groups=groups
+)
 if selected.empty:
     st.info("За вибраними фільтрами вакансій немає.")
     st.stop()
@@ -83,7 +89,7 @@ with dynamics:
         def breakdown_panel() -> None:
             """Only this panel reruns when a selector changes."""
             with ui.card("Вакансії по днях", ui.DAILY_NOTE_LINES, boxed=False):
-                metric, split, days, view, _ = ui.daily_controls("mk")
+                metric, split, days, view, _ = ui.daily_controls("mk", market)
                 ui.draw_daily(view, selected, metric, split, dd.last_days(market, days))
 
         breakdown_panel()
@@ -124,7 +130,7 @@ with vacancies_tab:
             ui.vacancy_list(
                 dd.filter_catalog(
                     vacancies, categories=categories, levels=levels, sources=sources,
-                    only_open=True,
+                    groups=groups, only_open=True,
                 ),
                 key="mkt", profile=ui.owner_profile(), catalog=vacancies,
                 shares=dd.skill_shares(demand, skill_table, month=dd.latest_month(demand)),
@@ -132,10 +138,20 @@ with vacancies_tab:
 
 with categories_tab:
     if categories_tab.open:
+        if dd.has_groups(selected):
+            by_group = dd.open_by_category(selected, top=25, by=dd.GROUP)
+            with ui.card(
+                "Напрямки", "відкриті вакансії на останній день, найбільші зверху.", boxed=False
+            ):
+                ui.chart(
+                    charts.ranked_bars(
+                        by_group.rename(columns={"category": "label", "open_vacancies": "value"}),
+                        unit="Відкритих вакансій",
+                    )
+                )
         by_category = dd.open_by_category(selected, top=15)
-        with ui.card(
-            "Напрямки", "відкриті вакансії на останній день, найбільші зверху.", boxed=False
-        ):
+        title = "Піднапрямки" if dd.has_groups(selected) else "Напрямки"
+        with ui.card(title, "відкриті вакансії на останній день, найбільші зверху.", boxed=False):
             ui.chart(
                 charts.ranked_bars(
                     by_category.rename(columns={"category": "label", "open_vacancies": "value"}),

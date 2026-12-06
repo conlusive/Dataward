@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (directions in groups)
+- **Every direction belongs to a group** (`warehouse/seeds/category_group.csv`): "DevOps", "SysAdmin", "DBA"
+  and "FinOps" are "DevOps та інфраструктура"; IT, marketing, sales, finance and HR are separate groups
+  (20 in all, "Інше" last). `fct_vacancy_catalog` and `fct_market_daily` carry `category_group`; a direction
+  without a row in the seed is published in "Інше" and a dbt test warns about it.
+- **Filters in two steps** on the market, the home page and the catalog: "Напрямок" (the group) and,
+  narrowed by it, "Піднапрямок". "Ділити за" has both, the market page ranks the groups above the
+  directions. An export from before the groups keeps the single filter.
+
 ### Fixed (clean data)
 - **Titles and companies are clean text** for the whole history: non-breaking and zero-width spaces,
   tabs and doubled spaces are gone (about 150 rows had them), a name wrapped in quotes loses them.

@@ -236,12 +236,16 @@ def filter_market(
     sources: list[str] | None = None,
     categories: list[str] | None = None,
     seniorities: list[str] | None = None,
+    groups: list[str] | None = None,
 ) -> pd.DataFrame:
+    """The rows of ``market`` that pass every filter that is set. ``groups`` and ``categories``
+    both narrow: the directions and, inside them, the sub-directions."""
     keep = pd.Series(True, index=market.index)
     for column, values in (
         ("source", sources), ("category", categories), ("seniority", seniorities),
+        (GROUP, groups),
     ):  # fmt: skip
-        if values:
+        if values and column in market.columns:
             keep &= market[column].isin(values)
     return market[keep]
 
@@ -252,12 +256,17 @@ def open_by_day(market: pd.DataFrame) -> pd.DataFrame:
     return grouped.pivot(index="date", columns="source", values="open_vacancies").fillna(0)
 
 
-def open_by_category(market: pd.DataFrame, *, top: int = 15) -> pd.DataFrame:
-    """Open vacancies by category on the latest day in ``market``, most first."""
+def open_by_category(market: pd.DataFrame, *, top: int = 15, by: str = "category") -> pd.DataFrame:
+    """Open vacancies by ``by`` (the direction, or its group) on the latest day, most first.
+
+    The result's first column is called ``category`` whichever column it counts.
+    """
     if market.empty:
         return pd.DataFrame(columns=["category", "open_vacancies"])
     latest = market[market["date"] == market["date"].max()]
-    counts = latest.groupby("category", as_index=False)["open_vacancies"].sum()
+    counts = (
+        latest.groupby(by, as_index=False)["open_vacancies"].sum().rename(columns={by: "category"})
+    )
     return counts.sort_values("open_vacancies", ascending=False).head(top).reset_index(drop=True)
 
 
@@ -687,6 +696,8 @@ def read_catalog(directory: Path) -> pd.DataFrame | None:
     frame["seniority"] = frame["seniority"].fillna(NO_LEVEL)
     frame["company"] = frame["company"].fillna("").map(search.clean_text)
     frame["category"] = frame["category"].fillna("")
+    if has_groups(frame):  # an export from before the groups has none; the pages cope
+        frame[GROUP] = frame[GROUP].fillna("Інше")
     frame["locations"] = frame["locations"].fillna("").map(lambda x: ", ".join(cities_of(x)))
     frame["skills"] = frame["skills"].map(lambda items: list(items) if items is not None else [])
     frame["skills_required"] = frame["skills_required"].map(
@@ -706,6 +717,7 @@ def filter_catalog(
     categories: list[str] | None = None,
     levels: list[str] | None = None,
     sources: list[str] | None = None,
+    groups: list[str] | None = None,
     skills: list[str] | None = None,
     all_skills: bool = True,
     only_open: bool = False,
@@ -734,9 +746,9 @@ def filter_catalog(
     if max_experience is not None:
         keep &= catalog["experience_years"].le(max_experience).fillna(False).astype(bool)
     for column, values in (
-        ("category", categories), ("seniority", levels), ("source", sources),
+        ("category", categories), ("seniority", levels), ("source", sources), (GROUP, groups),
     ):  # fmt: skip
-        if values:
+        if values and column in catalog.columns:
             keep &= catalog[column].isin(values)
     if skills:
         wanted = set(skills)
@@ -947,6 +959,34 @@ METRICS = {
     "Відкриті": "open_vacancies", "Нові": "new_vacancies", "Закриті": "closed_vacancies",
 }  # fmt: skip
 BREAKDOWNS = {"Джерело": "source", "Рівень": "seniority", "Напрямок": "category"}
+GROUP = "category_group"  # the sphere of a direction ("DevOps та інфраструктура"), from the export
+GROUPED_BREAKDOWNS = {
+    "Джерело": "source", "Рівень": "seniority", "Напрямок": GROUP, "Піднапрямок": "category",
+}  # fmt: skip
+
+
+def has_groups(frame: pd.DataFrame) -> bool:
+    """Whether this export knows the group of each direction (an older one does not)."""
+    return GROUP in frame.columns
+
+
+def breakdowns(frame: pd.DataFrame) -> dict[str, str]:
+    """The cuts a metric can be split by: with groups, "Напрямок" is the group and its
+    directions are "Піднапрямок"; without them, "Напрямок" is the direction itself."""
+    return GROUPED_BREAKDOWNS if has_groups(frame) else BREAKDOWNS
+
+
+def group_options(frame: pd.DataFrame) -> list[str]:
+    """The groups to offer in a filter, A to Z with "Інше" last."""
+    return catalog_options(frame, GROUP)
+
+
+def sub_options(frame: pd.DataFrame, groups: list[str]) -> list[str]:
+    """The directions to offer: those of the chosen groups, or all of them when none is chosen."""
+    rows = frame[frame[GROUP].isin(groups)] if groups and has_groups(frame) else frame
+    return catalog_options(rows, "category")
+
+
 OTHER = "Інші"
 RING_PERIODS = {"7 днів": 7, "14 днів": 14, "30 днів": 30}  # what a ring of days can show
 

@@ -172,7 +172,8 @@ def kpi(
 
 # the catalog's filters and their unset values; the app keeps them while another page is open
 CATALOG_FILTERS: dict[str, Any] = {
-    "cat_q": "", "cat_dirs": [], "cat_levels": [], "cat_sources": [], "cat_skills": [],
+    "cat_q": "", "cat_groups": [], "cat_dirs": [], "cat_levels": [], "cat_sources": [],
+    "cat_skills": [],
     "cat_skill_mode": "усі", "cat_salary_only": False, "cat_min_salary": 0, "cat_remote": False,
     "cat_open": True, "cat_since": "будь-коли", "cat_cities": [], "cat_experience": "будь-який",
     "cat_resume": "показувати збіг",
@@ -422,11 +423,17 @@ LEVEL_NAMES = {dd.NO_LEVEL: "не вказано"}  # how the market filters sho
 
 
 def market_filters(
-    market: pd.DataFrame, keys: tuple[str, str, str], places: Sequence[Any]
+    market: pd.DataFrame,
+    keys: tuple[str, str, str],
+    places: Sequence[Any],
+    group_key: str | None = None,
 ) -> list[tuple[str, list[str]]]:
     """The source, level and direction filters of the market, each drawn in its own place.
 
-    Returns (name, chosen values) in that order; nothing chosen means everything.
+    With ``group_key`` and an export that knows the groups, the direction place holds two
+    filters: the direction (its group, "DevOps та інфраструктура") and, narrowed by it, the
+    sub-direction ("SysAdmin"). Returns (name, chosen values) for the source, the level, the
+    direction and the sub-direction; nothing chosen means everything.
     """
     source_key, level_key, category_key = keys
     with places[0]:
@@ -443,12 +450,30 @@ def market_filters(
             format_func=lambda name: LEVEL_NAMES.get(name, name),
         )  # fmt: skip
     with places[2]:
-        html('<div class="dw-fl">Напрямок</div>')
+        grouped = group_key is not None and dd.has_groups(market)
+        groups: list[str] = []
+        if grouped:
+            html('<div class="dw-fl">Напрямок</div>')
+            groups = st.multiselect(
+                "Напрямок", dd.group_options(market), key=group_key,
+                placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
+            )  # fmt: skip
+        offered = dd.sub_options(market, groups)
+        if grouped:  # another group was chosen: a sub-direction of the old one no longer applies
+            st.session_state[category_key] = [
+                name for name in st.session_state.get(category_key, []) if name in offered
+            ]
+        name = "Піднапрямок" if grouped else "Напрямок"
+        html(f'<div class="dw-fl">{name}</div>')
         categories = st.multiselect(
-            "Напрямок", dd.alphabetical(market["category"].unique()), key=category_key,
-            placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
+            name, offered, key=category_key,
+            placeholder="Усі піднапрямки" if grouped else "Усі напрямки",
+            label_visibility="collapsed", select_all=False,
         )  # fmt: skip
-    return [("Джерело", list(sources)), ("Рівень", list(levels)), ("Напрямок", categories)]
+    return [
+        ("Джерело", list(sources)), ("Рівень", list(levels)),
+        ("Напрямок", groups), (name, categories),
+    ]  # fmt: skip
 
 
 def filter_tags(chosen: list[tuple[str, list[str]]]) -> list[tuple[str, str]]:
@@ -476,13 +501,13 @@ def daily_view(key: str) -> str:
     return str(st.segmented_control("Вигляд", list(DAILY_VIEWS), key=key, required=True))
 
 
-def daily_controls(prefix: str) -> tuple[str, str, int, str, Any]:
+def daily_controls(prefix: str, market: pd.DataFrame) -> tuple[str, str, int, str, Any]:
     """The choices over "vacancies by day", in two rows that line up: what to count and how to
     split it; then the period and the way to draw it. The last item is a free cell at the end of
     the second row, for the page's own control (the home page's filters)."""
     first, second, _ = st.columns([3, 3, 2])
     metric = first.selectbox("Що рахувати", list(dd.METRICS), key=f"{prefix}_metric")
-    split = second.selectbox("Ділити за", list(dd.BREAKDOWNS), key=f"{prefix}_split")
+    split = second.selectbox("Ділити за", list(dd.breakdowns(market)), key=f"{prefix}_split")
     period, drawn, extra = st.columns([3, 3, 2], vertical_alignment="bottom")
     with period:
         days = ring_period(f"{prefix}_period")
@@ -505,7 +530,9 @@ def _daily_wide(
     if within.empty:
         st.info("За вибраними фільтрами вакансій немає.")
         return None
-    daily, order = dd.daily_breakdown(within, dd.METRICS[metric], dd.BREAKDOWNS[split])
+    daily, order = dd.daily_breakdown(
+        within, dd.METRICS[metric], dd.breakdowns(within).get(split, "category")
+    )
     wide = daily.pivot_table(index="date", columns="series", values="value", fill_value=0)
     return wide.reindex(dates, fill_value=0), order
 

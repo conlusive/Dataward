@@ -355,6 +355,31 @@ def test_titles_and_companies_are_published_as_clean_text_with_one_spelling_per_
     ]
 
 
+def test_a_direction_is_published_with_its_group_and_an_unknown_one_goes_to_other(
+    db: Path,
+) -> None:
+    con = duckdb.connect(str(db))
+    for vid, category in (("dou:1", "DevOps"), ("dou:2", "SysAdmin"), ("dou:3", "Brand New Craft")):
+        con.execute("UPDATE silver_vacancies SET category = ? WHERE id = ?", [category, vid])
+    con.close()
+
+    _dbt(db, "build", "--vars", SMALL, "--exclude", "assert_every_category_has_a_group")
+
+    assert _rows(
+        db,
+        "SELECT category, category_group FROM fct_vacancy_catalog "
+        "WHERE category IS NOT NULL ORDER BY category",
+    ) == [
+        ("Brand New Craft", "Інше"),
+        ("DevOps", "DevOps та інфраструктура"),
+        ("SysAdmin", "DevOps та інфраструктура"),
+    ]
+    assert _rows(
+        db,
+        "SELECT DISTINCT category_group FROM fct_market_daily WHERE category = 'SysAdmin'",
+    ) == [("DevOps та інфраструктура",)]
+
+
 def test_with_the_default_thresholds_these_few_rows_publish_nothing(db: Path) -> None:
     _dbt(db, "build")
 

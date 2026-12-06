@@ -10,3 +10,14 @@ seeds:
         tests: [unique, not_null]
       - name: category
         tests: [not_null]
+
+  - name: category_group
+    description: >
+      The sphere a direction belongs to ("DevOps" and "SysAdmin" are both DevOps та інфраструктура; IT
+      and marketing, sales, finance, HR are separate groups). Maintained by hand; a direction that is not
+      listed is published in "Інше" and a test warns about it.
+    columns:
+      - name: category
+        tests: [unique, not_null]
+      - name: category_group
+        tests: [not_null]

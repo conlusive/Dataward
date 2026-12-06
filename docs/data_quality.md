@@ -59,6 +59,14 @@ gives one company one spelling, the one most of its vacancies use. Two dbt tests
 `assert_text_is_clean` and `assert_one_spelling_per_company` (errors: a build that publishes a dirty
 catalog does not pass). On the export of 6 December they would have flagged 153 rows and 38 companies.
 
+## Directions and their groups
+
+`seeds/category_map.csv` gives one name to a direction the two sites spell differently; `seeds/category_group.csv`
+puts each direction into a group (the sphere: DevOps, Security, Data and AI, Marketing, Sales, ...). The group is
+published as `category_group` next to `category`. A direction that is not in the seed is published in "Інше", and
+`assert_every_category_has_a_group` warns (a warning, so that a new name on a site does not stop the publication):
+add the direction to the seed.
+
 ## When a check fails
 
 1. `uv run python -c "import duckdb; print(duckdb.connect('data/jobmarket.duckdb', read_only=True).sql(\"select * from ops_dq_results where status in ('warn','error') order by created_at desc limit 20\"))"`

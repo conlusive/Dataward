@@ -2159,3 +2159,96 @@ def test_the_figures_of_the_home_page_say_how_they_moved(export: Path) -> None:
     html = _markdown(_run("home"))
 
     assert "<small>" in html and "до вчора" in html
+
+
+GROUPS = {
+    "Python": "Backend і мови", "Java": "Backend і мови", "QA": "QA",
+    "DevOps": "DevOps та інфраструктура", "Product Manager": "Продукт і менеджмент",
+}  # fmt: skip
+
+
+def _grouped(export: Path) -> None:
+    """Give the market and the catalog the group of each direction (a newer export has it)."""
+    for name in ("fct_market_daily.parquet", "fct_vacancy_catalog.parquet"):
+        path = export / name
+        if not path.exists():
+            continue
+        frame = pd.read_parquet(path)
+        frame["category_group"] = frame["category"].map(GROUPS).fillna("Інше")
+        frame.to_parquet(path, index=False)
+
+
+def test_the_market_filters_by_group_and_its_directions_follow_the_chosen_group(
+    export: Path,
+) -> None:
+    day = date(2026, 11, 30)
+    _market(export, [(day, "dou", "Python", 4), (day, "dou", "Java", 3), (day, "dou", "QA", 6)])
+    _grouped(export)
+    app = _run("market")
+    assert app.multiselect(key="mk_cats").options == ["Java", "Python", "QA"]
+
+    app.multiselect(key="mk_groups").select("Backend і мови").run()
+
+    assert app.multiselect(key="mk_cats").options == ["Java", "Python"]
+    assert _metrics(app)["01 · Відкриті вакансії"] == "7"
+    assert "Backend і мови" in _markdown(app)  # the chip of the chosen direction
+
+
+def test_a_sub_direction_of_an_unchosen_group_is_dropped_from_the_filter(export: Path) -> None:
+    day = date(2026, 11, 30)
+    _market(export, [(day, "dou", "Python", 4), (day, "dou", "QA", 6)])
+    _grouped(export)
+    app = _run("market")
+    app.multiselect(key="mk_cats").select("QA").run()
+
+    app.multiselect(key="mk_groups").select("Backend і мови").run()
+
+    assert not app.exception and app.multiselect(key="mk_cats").value == []
+
+
+def test_the_days_of_the_market_split_by_group_or_by_direction(export: Path) -> None:
+    day = date(2026, 11, 30)
+    _market(export, [(day, "dou", "Python", 4), (day, "dou", "Java", 3), (day, "dou", "QA", 6)])
+    _grouped(export)
+    app = _home_ring()
+    assert list(app.selectbox(key="home_split").options) == [
+        "Джерело", "Рівень", "Напрямок", "Піднапрямок",
+    ]  # fmt: skip
+
+    app.selectbox(key="home_split").select("Напрямок").run()
+    by_group = _markdown(app)
+    app.selectbox(key="home_split").select("Піднапрямок").run()
+    by_direction = _markdown(app)
+
+    # the market structure always shows the groups; only the ring of days changes with the split
+    assert by_group.count("Backend і мови") > by_direction.count("Backend і мови")
+    assert by_direction.count("Java") > by_group.count("Java")
+
+
+def test_without_groups_an_export_keeps_one_filter_for_directions(export: Path) -> None:
+    app = _run("market")
+
+    assert not [m for m in app.multiselect if m.key == "mk_groups"]
+    assert list(app.selectbox(key="mk_split").options) == ["Джерело", "Рівень", "Напрямок"]
+
+
+def _names(options: list[str]) -> list[str]:
+    """The options of a filter that shows a count ("QA (5)") without the count."""
+    return [option.rsplit(" (", 1)[0] for option in options]
+
+
+def test_the_catalog_filters_by_group_and_narrows_its_directions(with_catalog: Path) -> None:
+    _grouped(with_catalog)
+    app = _run("catalog")
+    everything = _found(app)
+    assert "QA" in _names(app.multiselect(key="cat_dirs").options)
+
+    app.multiselect(key="cat_groups").select("Backend і мови").run()
+
+    assert set(_names(app.multiselect(key="cat_dirs").options)) == {"Java", "Python"}
+    narrowed = _found(app)
+    assert int(narrowed) < int(everything)
+    app.multiselect(key="cat_dirs").select("Python").run()
+    assert int(_found(app)) <= int(narrowed)  # the one open Java vacancy is closed
+    next(b for b in app.button if b.label == "Скинути").click().run()
+    assert app.multiselect(key="cat_groups").value == [] and _found(app) == everything

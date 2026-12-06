@@ -26,6 +26,7 @@ select
     t.title,
     t.company,
     t.category,
+    t.category_group,
     t.seniority,
     t.remote,
     t.locations,

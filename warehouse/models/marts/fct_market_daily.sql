@@ -7,10 +7,11 @@ select
     d.date,
     v.source,
     coalesce(v.category, 'unknown') as category,
+    v.category_group,
     coalesce(v.seniority, 'unknown') as seniority,
     cast(count(*) filter (where d.status in ('new', 'active')) as integer) as open_vacancies,
     cast(count(*) filter (where d.status = 'new') as integer) as new_vacancies,
     cast(count(*) filter (where d.status = 'closed') as integer) as closed_vacancies
 from {{ ref('fct_vacancy_daily') }} d
 join {{ ref('stg_vacancies') }} v on v.id = d.vacancy_id
-group by d.date, v.source, coalesce(v.category, 'unknown'), coalesce(v.seniority, 'unknown')
+group by d.date, v.source, coalesce(v.category, 'unknown'), v.category_group, coalesce(v.seniority, 'unknown')

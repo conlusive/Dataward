@@ -494,7 +494,8 @@ def test_a_catalog_lacking_a_column_says_to_update_the_export(tmp_path: Path) ->
 def test_the_catalog_columns_the_dashboard_reads_are_the_ones_the_contract_publishes() -> None:
     published = {name: {c for c, _ in cols} for name, cols in contracts(SCHEMA_FILE).items()}
 
-    assert published["fct_vacancy_catalog"] == dd.CATALOG_COLUMNS
+    # the group of a direction is published, but an export from before it still works
+    assert published["fct_vacancy_catalog"] == dd.CATALOG_COLUMNS | {dd.GROUP}
     assert set(catalog().columns) == dd.CATALOG_COLUMNS
 
 

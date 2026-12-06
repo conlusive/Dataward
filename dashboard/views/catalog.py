@@ -69,7 +69,9 @@ def in_popover(name: str) -> dict[str, Any]:
     return {"key": key, "on_change": remember, "args": (name, key)}
 
 
+grouped = dd.has_groups(catalog)  # an export from before the groups has one filter for directions
 options = {
+    "cat_groups": dd.group_options(catalog) if grouped else [],
     "cat_dirs": dd.catalog_options(catalog, "category"),
     "cat_levels": dd.catalog_options(catalog, "seniority"),
     "cat_sources": dd.catalog_options(catalog, "source"),
@@ -83,9 +85,15 @@ top_salary = int(catalog["salary_top"].max()) if catalog["salary_top"].notna().a
 # the data is refreshed under an open tab: drop what the new catalog no longer offers
 for key, offered in options.items():
     st.session_state[key] = [value for value in st.session_state[key] if value in offered]
+if grouped:  # the sub-directions offered are those of the chosen groups
+    options["cat_dirs"] = dd.sub_options(catalog, st.session_state["cat_groups"])
+    st.session_state["cat_dirs"] = [
+        value for value in st.session_state["cat_dirs"] if value in options["cat_dirs"]
+    ]
 st.session_state["cat_min_salary"] = min(st.session_state["cat_min_salary"], top_salary)
 
 category_counts = catalog["category"].value_counts()
+group_counts = catalog[dd.GROUP].value_counts() if grouped else category_counts
 city_counts = dd.city_counts(catalog)
 level_names = {dd.NO_LEVEL: "не вказано"}
 
@@ -101,7 +109,11 @@ def label(text: str) -> None:
 
 
 with st.container(key="cat_filters"):
-    first, second, third, more_col = st.columns([4, 3, 3, 2])
+    if grouped:
+        first, second, subs_col, third, more_col = st.columns([3, 3, 3, 3, 3])
+    else:
+        first, second, third, more_col = st.columns([4, 3, 3, 2])
+        subs_col = second
     with first:
         label(f"Пошук{theme.tip(SEARCH_HELP)}")
         st.text_input(
@@ -109,11 +121,20 @@ with st.container(key="cat_filters"):
             max_chars=search.MAX_QUERY,
             label_visibility="collapsed", icon=":material/search:",
         )  # fmt: skip
-    with second:
-        label("Напрямок")
+    if grouped:
+        with second:
+            label("Напрямок")
+            st.multiselect(
+                "Напрямок", options["cat_groups"], key="cat_groups",
+                placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
+                format_func=lambda name: f"{name} ({group_counts.get(name, 0)})",
+            )  # fmt: skip
+    with subs_col:
+        label("Піднапрямок" if grouped else "Напрямок")
         st.multiselect(
-            "Напрямок", options["cat_dirs"], key="cat_dirs",
-            placeholder="Усі напрямки", label_visibility="collapsed", select_all=False,
+            "Піднапрямок" if grouped else "Напрямок", options["cat_dirs"], key="cat_dirs",
+            placeholder="Усі піднапрямки" if grouped else "Усі напрямки",
+            label_visibility="collapsed", select_all=False,
             format_func=lambda name: f"{name} ({category_counts.get(name, 0)})",
         )  # fmt: skip
     with third:
@@ -189,6 +210,7 @@ def select(values: dict[str, Any]) -> pd.DataFrame:
         catalog,
         query=values["cat_q"],
         categories=values["cat_dirs"],
+        groups=values["cat_groups"],
         levels=values["cat_levels"],
         sources=values["cat_sources"],
         skills=values["cat_skills"],
@@ -224,7 +246,10 @@ levels, skills = now["cat_levels"], now["cat_skills"]
 # (what is filtered, how it is set, the callback that removes it and its arguments)
 chosen: list[tuple[bool, str, str, Callable[..., None], tuple[str, ...]]] = [
     (bool(query), "Пошук", query, clear, ("cat_q",)),
-    (bool(now["cat_dirs"]), "Напрямок", dd.short_list(now["cat_dirs"]), clear, ("cat_dirs",)),
+    (bool(now["cat_groups"]), "Напрямок", dd.short_list(now["cat_groups"]), clear,
+     ("cat_groups", "cat_dirs")),
+    (bool(now["cat_dirs"]), "Піднапрямок" if grouped else "Напрямок",
+     dd.short_list(now["cat_dirs"]), clear, ("cat_dirs",)),
     (bool(levels), "Рівень", dd.short_list([level_names.get(x, x) for x in levels]), clear,
      ("cat_levels",)),
     (bool(skills), "Навички", f"{dd.short_list(skills, 3)} ({now['cat_skill_mode']})", clear,

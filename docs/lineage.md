@@ -14,6 +14,7 @@ graph LR
     src_silver_vacancy_skills[silver_vacancy_skills]
   end
   subgraph seeds["Seeds (CSV vocabularies)"]
+    category_group[category_group]
     category_map[category_map]
     city_map[city_map]
     position_map[position_map]
@@ -45,6 +46,7 @@ graph LR
     fct_vacancy_lifetime[fct_vacancy_lifetime]
     ml_features_salary[ml_features_salary]
   end
+  category_group --> stg_vacancies
   category_map --> stg_vacancies
   city_map --> stg_survey_salaries
   dim_skill --> fct_vacancy_catalog

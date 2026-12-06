@@ -102,26 +102,29 @@ if not ui.public_demo():
 
 # ---- the market now: a metric of each day as lines or a ring, with its own filters -------------
 ui.section("Ринок зараз", domain="market")
-RING_FILTERS = ("home_sources", "home_levels", "home_cats")
+RING_FILTERS = ("home_sources", "home_levels", "home_cats", "home_groups")
 
 
 @st.fragment
 def breakdown_panel() -> None:
     """Only this panel reruns when a selector changes."""
     with ui.card("Вакансії по днях", ui.DAILY_NOTE_LINES, boxed=False):
-        metric, split, days, view, extra = ui.daily_controls("home")
+        metric, split, days, view, extra = ui.daily_controls("home", market)
         with extra, st.popover("Фільтри", icon=":material/tune:", width="stretch"):
-            sources_key, levels_key, categories_key = map(ui.popover_key, RING_FILTERS)
+            sources_key, levels_key, categories_key, groups_key = map(ui.popover_key, RING_FILTERS)
             chosen = ui.market_filters(
-                market, (sources_key, levels_key, categories_key), [st.container()] * 3
+                market,
+                (sources_key, levels_key, categories_key),
+                [st.container()] * 3,
+                group_key=groups_key,
             )
         tags = ui.filter_tags(chosen)
         if tags:
             ui.html(theme.active_filters(tags))
             st.button("Скинути фільтри", on_click=ui.renew_popovers)  # new widgets are empty
-        (_, sources), (_, levels), (_, categories) = chosen
+        (_, sources), (_, levels), (_, groups), (_, categories) = chosen
         selected = dd.filter_market(
-            market, sources=sources, seniorities=levels, categories=categories
+            market, sources=sources, seniorities=levels, categories=categories, groups=groups
         )
         ui.draw_daily(view, selected, metric, split, dd.last_days(market, days))
 
@@ -130,7 +133,10 @@ breakdown_panel()
 
 # ---- how the open vacancies split, three ways at once -------------------------------------------
 ui.section("Структура ринку", domain="market")
-SPLITS = {"Джерела": "source", "Рівні": "seniority", "Напрямки": "category"}
+SPLITS = {
+    "Джерела": "source", "Рівні": "seniority",
+    "Напрямки": dd.GROUP if dd.has_groups(market) else "category",
+}  # fmt: skip
 figures = []
 for title, column_name in SPLITS.items():
     share = dd.latest_shares(market, column_name, top=4)

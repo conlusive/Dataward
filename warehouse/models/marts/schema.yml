@@ -222,6 +222,9 @@ models:
       - name: category
         data_type: varchar
         data_tests: [not_null]
+      - name: category_group
+        data_type: varchar
+        data_tests: [not_null]
       - name: seniority
         data_type: varchar
         data_tests: [not_null]
@@ -293,6 +296,9 @@ models:
         data_tests: [not_null]
       - name: category
         data_type: varchar
+      - name: category_group
+        data_type: varchar
+        data_tests: [not_null]
       - name: seniority
         data_type: varchar
       - name: remote

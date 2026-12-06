@@ -72,6 +72,7 @@ select
     d.company,
     d.source,
     d.category,
+    d.category_group,
     d.seniority,
     d.remote,
     array_to_string(d.locations, ', ') as locations,

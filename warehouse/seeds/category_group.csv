@@ -1,0 +1,150 @@
+category,category_group
+.NET,Backend і мови
+.NET Cloud,Backend і мови
+Blockchain,Backend і мови
+C,Backend і мови
+C++,Backend і мови
+Golang,Backend і мови
+Java,Backend і мови
+Kotlin,Backend і мови
+Python,Backend і мови
+Ruby,Backend і мови
+Rust,Backend і мови
+Scala,Backend і мови
+WPF,Backend і мови
+DBA,DevOps та інфраструктура
+DevOps,DevOps та інфраструктура
+FinOps,DevOps та інфраструктура
+SysAdmin,DevOps та інфраструктура
+ERP/CRM,ERP/CRM
+MS Dynamics,ERP/CRM
+Odoo,ERP/CRM
+SAP,ERP/CRM
+Salesforce,ERP/CRM
+ASIC / Chip Design,Embedded і залізо
+Avionics,Embedded і залізо
+Electrical Engineering,Embedded і залізо
+Electronic Warfare,Embedded і залізо
+Electronics / PCB Design,Embedded і залізо
+Embedded,Embedded і залізо
+FPGA Engineer,Embedded і залізо
+Firmware Engineer,Embedded і залізо
+Hardware,Embedded і залізо
+RF Engineer,Embedded і залізо
+Robotics Engineer,Embedded і залізо
+HR,HR
+Interviewer,HR
+Recruiter,HR
+QA,QA
+QA Automation,QA
+QA Hardware / Embedded,QA
+.NET Gamedev,Ігри
+2D Animation,Ігри
+2D Artist,Ігри
+3D Animation,Ігри
+3D Artist,Ігри
+Artist,Ігри
+Game Design,Ігри
+Game Developer,Ігри
+Level Design,Ігри
+Unity,Ігри
+Unreal Engine,Ігри
+VFX Artist,Ігри
+CAD Designer,Інженерія та оборона
+DefTech,Інженерія та оборона
+Engineering / CAD Design,Інженерія та оборона
+Mechanical Engineering,Інженерія та оборона
+UAV / Drone Engineer,Інженерія та оборона
+UAV / Drone Pilot,Інженерія та оборона
+Weapons Systems,Інженерія та оборона
+Військова справа,Інженерія та оборона
+Other,Інше
+Information Security,Безпека
+Penetration Tester,Безпека
+Security,Безпека
+Security Analyst,Безпека
+.NET Web,Веб-розробка
+Angular,Веб-розробка
+Drupal,Веб-розробка
+Front End,Веб-розробка
+Fullstack,Веб-розробка
+JavaScript,Веб-розробка
+Laravel,Веб-розробка
+Magento,Веб-розробка
+Markup,Веб-розробка
+No-code,Веб-розробка
+Node.js,Веб-розробка
+PHP,Веб-розробка
+React.js,Веб-розробка
+Symfony,Веб-розробка
+Vue.js,Веб-розробка
+WordPress,Веб-розробка
+AI/ML,Дані та AI
+Big Data,Дані та AI
+Data Analyst,Дані та AI
+Data Engineer,Дані та AI
+Data Science,Дані та AI
+SQL,Дані та AI
+Content Design,Дизайн
+Design,Дизайн
+Graphic Design,Дизайн
+Industrial Design,Дизайн
+Motion Design,Дизайн
+Product Design,Дизайн
+UI/UX,Дизайн
+UX Research,Дизайн
+Video Editor,Дизайн
+CBDO,Керівництво
+CCO,Керівництво
+CEO,Керівництво
+CFO,Керівництво
+CIO,Керівництво
+CMO,Керівництво
+COO,Керівництво
+CPO,Керівництво
+CSO,Керівництво
+CTO,Керівництво
+Head / Chief,Керівництво
+Advertising,Маркетинг і контент
+Content Manager,Маркетинг і контент
+Content Marketing,Маркетинг і контент
+Content Writing,Маркетинг і контент
+Digital Marketing,Маркетинг і контент
+Marketing,Маркетинг і контент
+Marketing Analyst,Маркетинг і контент
+Media Buying,Маркетинг і контент
+PPC,Маркетинг і контент
+PR Manager,Маркетинг і контент
+Performance Marketing,Маркетинг і контент
+SEO,Маркетинг і контент
+Social Media,Маркетинг і контент
+Web Analyst,Маркетинг і контент
+.NET Mobile,Мобільна розробка
+Android,Мобільна розробка
+Flutter,Мобільна розробка
+React Native,Мобільна розробка
+iOS/macOS,Мобільна розробка
+Account Manager,Продажі та бізнес
+Affiliate Manager,Продажі та бізнес
+Business Development,Продажі та бізнес
+Lead Generation,Продажі та бізнес
+Sales,Продажі та бізнес
+Sales Leadership,Продажі та бізнес
+Sales Manager,Продажі та бізнес
+Analyst,Продукт і менеджмент
+Architect,Продукт і менеджмент
+Business Analyst,Продукт і менеджмент
+Delivery Manager,Продукт і менеджмент
+Engineering Manager,Продукт і менеджмент
+Lead,Продукт і менеджмент
+Management,Продукт і менеджмент
+Product Manager,Продукт і менеджмент
+Product Owner,Продукт і менеджмент
+Project Manager,Продукт і менеджмент
+Scrum Master,Продукт і менеджмент
+Technical Writing,Продукт і менеджмент
+Support,Підтримка
+Accountant,Фінанси
+Finance,Фінанси
+Finance Manager,Фінанси
+Financial Analyst,Фінанси
