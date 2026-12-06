@@ -109,16 +109,12 @@ RING_FILTERS = ("home_sources", "home_levels", "home_cats")
 def breakdown_panel() -> None:
     """Only this panel reruns when a selector changes."""
     with ui.card("Вакансії по днях", ui.DAILY_NOTE_LINES, boxed=False):
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            metric = st.selectbox("Що рахувати", list(dd.METRICS), key="home_metric", width=220)
-            split = st.selectbox("Ділити за", list(dd.BREAKDOWNS), key="home_split", width=220)
-            days = ui.ring_period("home_period")
-            view = ui.daily_view("home_view")
-            with st.popover("Фільтри", icon=":material/tune:"):
-                sources_key, levels_key, categories_key = map(ui.popover_key, RING_FILTERS)
-                chosen = ui.market_filters(
-                    market, (sources_key, levels_key, categories_key), [st.container()] * 3
-                )
+        metric, split, days, view, extra = ui.daily_controls("home")
+        with extra, st.popover("Фільтри", icon=":material/tune:", width="stretch"):
+            sources_key, levels_key, categories_key = map(ui.popover_key, RING_FILTERS)
+            chosen = ui.market_filters(
+                market, (sources_key, levels_key, categories_key), [st.container()] * 3
+            )
         tags = ui.filter_tags(chosen)
         if tags:
             ui.html(theme.active_filters(tags))
@@ -127,8 +123,7 @@ def breakdown_panel() -> None:
         selected = dd.filter_market(
             market, sources=sources, seniorities=levels, categories=categories
         )
-        draw = ui.daily_lines if view == ui.DAILY_VIEWS[0] else ui.daily_ring
-        draw(selected, metric, split, dd.last_days(market, days))
+        ui.draw_daily(view, selected, metric, split, dd.last_days(market, days))
 
 
 breakdown_panel()

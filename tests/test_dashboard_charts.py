@@ -223,3 +223,60 @@ def test_the_activity_grid_is_one_cell_per_day_in_five_levels() -> None:
 
     assert _colour_scale(spec)["range"] == list(charts.HEAT)
     assert spec["height"] == 7 * 15 and spec["width"] == 15  # a single week so far
+
+
+def _texts(spec: dict[str, Any]) -> list[str]:
+    """The labels a chart writes on itself: the values of the text marks."""
+    found: list[str] = []
+    datasets = spec["datasets"]
+    for layer in spec["layer"]:
+        if layer["mark"] in ("text", {"type": "text"}) or (
+            isinstance(layer["mark"], dict) and layer["mark"].get("type") == "text"
+        ):
+            data = layer["data"].get("name")
+            rows = datasets[data] if data else layer["data"]["values"]
+            found += [str(row["label"]) for row in rows]
+    return found
+
+
+def test_a_line_ends_in_its_last_value_written_with_spaces_between_thousands() -> None:
+    wide = _wide(3).assign(djinni=[5000, 5500, 6436])
+
+    spec = charts.lines(wide).to_dict()
+
+    assert "6 436" in _texts(spec)
+
+
+def test_the_axis_of_a_line_chart_spaces_its_thousands() -> None:
+    spec = charts.lines(_wide(3)).to_dict()
+    axis = spec["layer"][0]["encoding"]["y"]["axis"]
+
+    assert "labelExpr" in axis and " " in axis["labelExpr"]
+
+
+def test_a_series_with_a_dot_in_its_name_still_has_a_tooltip_value() -> None:
+    """A field name with a dot is a path to Vega: the series are addressed by plain ids instead."""
+    wide = _wide(3).rename(columns={"dou": ".NET Web"})
+
+    spec = charts.lines(wide).to_dict()
+
+    tips = next(
+        layer["encoding"]["tooltip"] for layer in spec["layer"] if "tooltip" in layer["encoding"]
+    )
+    assert {tip["title"] for tip in tips} >= {"Дата", ".NET Web", "djinni"}
+    assert not any("." in tip["field"] for tip in tips)
+
+
+def test_new_and_closed_vacancies_go_up_and_down_from_one_line() -> None:
+    days = pd.DataFrame(
+        {"date": [date(2026, 11, 1), date(2026, 11, 2)], "new": [30, 20], "closed": [10, 25]}
+    )
+
+    spec = charts.daily_flow(days).to_dict()
+    rows = spec["datasets"][spec["layer"][0]["data"]["name"]]
+
+    assert {row["kind"]: row["signed"] for row in rows if row["date_label"] == "01.11"} == {
+        "Нові": 30,
+        "Закриті": -10,
+    }
+    assert _colour_scale(spec, 0)["domain"] == ["Нові", "Закриті"]

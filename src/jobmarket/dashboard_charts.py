@@ -109,10 +109,11 @@ def series_domain(names: list[str], *, keep_order: bool = False) -> tuple[list[s
     return ordered, colors
 
 
-def _finish(chart: Any, height: int, width: int | None = None) -> Any:
+def _finish(chart: Any, height: int, width: int | None = None, *, right: int = 10) -> Any:
     """The shared chrome: transparent surface, hairline grid, muted text, a quiet legend.
 
-    ``width`` is only for charts with a fixed shape (a ring, a grid); the rest stretch.
+    ``width`` is only for charts with a fixed shape (a ring, a grid); the rest stretch. ``right``
+    is the room left of the edge for what is written beyond the plot (the end of a line).
     """
     size: dict[str, int] = {"height": height}
     if width is not None:
@@ -121,7 +122,7 @@ def _finish(chart: Any, height: int, width: int | None = None) -> Any:
         chart.properties(
             **size,
             background="transparent",
-            padding={"left": 2, "right": 10, "top": 6, "bottom": 2},
+            padding={"left": 2, "right": right, "top": 6, "bottom": 2},
         )
         .configure_view(stroke=None)
         .configure_axis(
@@ -158,6 +159,13 @@ def _ticks(count: int, interval: Literal["day", "month"], *, most: int = 7) -> A
     return alt.TimeIntervalStep(interval=interval, step=max(1, -(-count // most)))
 
 
+SPACED = "replace(format(abs(datum.value), ',d'), ',', '\u00a0')"  # 6 436, not 6,436
+
+
+def _spaced(number: float) -> str:
+    return f"{number:,.0f}".replace(",", "\u00a0")
+
+
 def _date(frame: pd.DataFrame, column: str) -> pd.DataFrame:
     out = frame.copy()
     out[column] = pd.to_datetime(out[column])
@@ -168,16 +176,18 @@ def _date(frame: pd.DataFrame, column: str) -> pd.DataFrame:
 def lines(wide: pd.DataFrame, *, height: int = 300) -> Any:
     """A line per series over days. ``wide`` is indexed by date, one column per series.
 
-    One crosshair tooltip lists every series at the day under the pointer. With one or two days
-    the dots stay visible (there is no line to see yet); with more they appear under the pointer.
+    One crosshair tooltip lists every series at the day under the pointer. Each line ends in a dot
+    and its last value, written out, so the number is read without pointing at anything. With one
+    or two days the dots stay visible (there is no line to see yet); with more they appear under
+    the pointer. The series are addressed by plain ids: a name with a dot ("ASP.NET") would be a
+    path to Vega.
     """
-    long = (
-        wide.rename_axis("date")
-        .reset_index()
-        .melt(id_vars="date", var_name="series", value_name="value")
-    )
-    long = _date(long, "date")
     names, colors = series_domain([str(c) for c in wide.columns])
+    ids = {name: f"s{n}" for n, name in enumerate(names)}
+    frame = _date(wide.rename_axis("date").reset_index(), "date")
+    frame.columns = pd.Index(["date", *[ids[str(c)] for c in wide.columns]])
+    long = frame.melt(id_vars="date", var_name="id", value_name="value")
+    long["series"] = long["id"].map({v: k for k, v in ids.items()})
     color = alt.Color(
         "series:N", scale=alt.Scale(domain=names, range=colors), legend=alt.Legend(title=None)
     )
@@ -186,13 +196,17 @@ def lines(wide: pd.DataFrame, *, height: int = 300) -> Any:
         axis=alt.Axis(
             format="%d.%m",
             labelAngle=0,
+            labelOverlap="greedy",  # a narrow screen drops the label that would touch its neighbour
+            labelSeparation=14,
             title=None,
             grid=False,
             tickCount=_ticks(long["date"].nunique(), "day"),
         ),
     )
     y = alt.Y(
-        "value:Q", axis=alt.Axis(format=",d", title=None, tickCount=4), scale=alt.Scale(zero=True)
+        "value:Q",
+        axis=alt.Axis(title=None, tickCount=5, labelExpr=SPACED),
+        scale=alt.Scale(zero=True, nice=True),
     )
     nearest = alt.selection_point(
         nearest=True, on="pointerover", fields=["date"], empty=False, clear="pointerout"
@@ -203,20 +217,77 @@ def lines(wide: pd.DataFrame, *, height: int = 300) -> Any:
     dots = base.mark_point(
         filled=True, shape="square", size=64, stroke=t.CARD, strokeWidth=2
     ).encode(opacity=alt.value(1) if always else alt.condition(nearest, alt.value(1), alt.value(0)))
-    columns = [str(c) for c in wide.columns]
-    pivot = _date(wide.rename_axis("date").reset_index(), "date")
-    pivot.columns = pd.Index(["date", *columns])
-    tips = [alt.Tooltip("date:T", title="Дата", format="%d.%m.%Y")] + [
-        alt.Tooltip(f"{name}:Q", title=name, format=",d") for name in columns
-    ]
-    picker = alt.Chart(pivot).mark_point(opacity=0).encode(x="date:T").add_params(nearest)
+    tips = [alt.Tooltip("date:T", title="Дата", format="%d.%m.%Y")]
+    shown = frame.copy()
+    for name in names:  # the tooltip writes thousands with spaces too
+        shown[f"{ids[name]}_t"] = shown[ids[name]].map(_spaced)
+        tips.append(alt.Tooltip(f"{ids[name]}_t:N", title=name))
+    picker = alt.Chart(shown).mark_point(opacity=0).encode(x="date:T").add_params(nearest)
     rule = (
-        alt.Chart(pivot)
+        alt.Chart(shown)
         .mark_rule(color=t.LINE, strokeWidth=1)
         .encode(x="date:T", tooltip=tips)
         .transform_filter(nearest)
     )
-    return _finish(alt.layer(line, dots, picker, rule), height)
+    last = long[long["date"] == long["date"].max()].copy()
+    last["label"] = last["value"].map(_spaced)
+    ends = alt.Chart(last).encode(x=x, y=y, color=color)
+    end_dots = ends.mark_point(filled=True, size=70, opacity=1)
+    end_text = ends.mark_text(align="left", dx=9, fontSize=12, fontWeight="bold").encode(
+        text="label:N"
+    )
+    return _finish(alt.layer(line, dots, picker, rule, end_dots, end_text), height, right=56)
+
+
+@memoized
+def daily_flow(days: pd.DataFrame, *, height: int = 260) -> Any:
+    """New vacancies above a line and closed ones below it, a bar per day.
+
+    ``days`` has ``date``, ``new`` and ``closed``. The axis counts away from zero in both
+    directions, so a bar's length is its number; the tooltip writes it out.
+    """
+    frame = _date(days, "date")
+    rows = pd.concat(
+        [
+            pd.DataFrame({"date": frame["date"], "kind": "Нові", "amount": frame["new"]}),
+            pd.DataFrame({"date": frame["date"], "kind": "Закриті", "amount": frame["closed"]}),
+        ]
+    ).sort_values("date", kind="stable")
+    rows["signed"] = rows["amount"].where(rows["kind"] == "Нові", -rows["amount"])
+    rows["date_label"] = rows["date"].dt.strftime("%d.%m")
+    rows["written"] = rows["amount"].map(_spaced)
+    order = rows["date_label"].drop_duplicates().tolist()
+    names = ["Нові", "Закриті"]
+    bars = (
+        alt.Chart(rows)
+        .mark_bar(cornerRadiusTopLeft=2, cornerRadiusTopRight=2)
+        .encode(
+            x=alt.X(
+                "date_label:O",
+                sort=order,
+                axis=alt.Axis(
+                    title=None, labelAngle=0, labelOverlap="parity", grid=False, ticks=False
+                ),
+            ),
+            y=alt.Y(
+                "signed:Q",
+                axis=alt.Axis(title=None, tickCount=6, labelExpr=SPACED),
+                scale=alt.Scale(nice=True),
+            ),
+            color=alt.Color(
+                "kind:N",
+                scale=alt.Scale(domain=names, range=[t.SERIES[0], t.SERIES[1]]),
+                legend=alt.Legend(title=None, symbolType="square", symbolSize=90),
+            ),
+            tooltip=[
+                alt.Tooltip("date_label:N", title="День"),
+                alt.Tooltip("kind:N", title="Що"),
+                alt.Tooltip("written:N", title="Вакансій"),
+            ],
+        )
+    )
+    zero = alt.Chart(pd.DataFrame({"zero": [0]})).mark_rule(color=t.INK_3).encode(y="zero:Q")
+    return _finish(alt.layer(bars, zero), height)
 
 
 @memoized

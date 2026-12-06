@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed (faster pages, clearer graphs)
+- **The data is read once per version of its files**, not again every five minutes: the cache key carries
+  the file's modification time, so the first visitor after a pause no longer waits for the catalog to be
+  read, and a new export is still picked up at once. Pages get a shallow copy, so one page's added column
+  does not reach another.
+- **Lines** end in a dot and their last value, thousands are spaced ("6 436") on the axis and in the
+  tooltip, and a name with a dot (".NET") no longer breaks the tooltip.
+- **Vacancies by day** has the same controls on both pages in two aligned rows: what to count and how
+  to split it; then the period, the view and (home) the filters. "Ринок праці" opens it as lines too.
+- **New and closed by day** are bars up and down from one line, in place of rows of dots.
+
 ### Changed (a clearer home page)
 - **Vacancies by day** opens as lines, one per part (source, level or direction), with a number for each day
   under the pointer; "Кільце" next to the period keeps the ring of dots.

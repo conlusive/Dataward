@@ -113,11 +113,13 @@ def test_home_splits_the_market_by_the_chosen_metric_and_cut(export: Path) -> No
     assert not app.exception
 
 
-def _home_ring() -> AppTest:
-    """The home page showing its days as a ring (it opens with lines)."""
+def _home_ring(page: str = "home") -> AppTest:
+    """A page showing its days as a ring (it opens with lines)."""
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
-    app.session_state["home_view"] = "Кільце"
+    app.session_state["home_view" if page == "home" else "mk_view"] = "Кільце"
     app.run()
+    if page != "home":
+        app = app.switch_page(f"views/{page}.py").run()
     assert not app.exception, app.exception
     return app
 
@@ -302,7 +304,7 @@ def test_the_market_breakdown_follows_the_chosen_metric_and_cut(export: Path) ->
 
 def test_the_market_ring_keeps_its_period_while_another_tab_is_open(export: Path) -> None:
     _market(export, [(date(2026, 11, 30) - timedelta(days=i), "dou", "QA", 5) for i in range(20)])
-    app = _run("market")
+    app = _home_ring("market")
     app.session_state["mk_period"] = "7 днів"
     app.run()
     assert _spokes(app) == 7
@@ -1600,8 +1602,9 @@ def test_new_and_closed_are_drawn_from_one_axis_without_the_first_day(export: Pa
     app = _run("market")
     html = _markdown(app)
 
-    assert "dw-flow-row" in html and "одна крапка ≈" in html  # a row per day, not a bar chart
+    assert '<div class="dw-flow-row"' not in html  # bars up and down, not rows of dots
     assert "Початок збору не показано" in html  # and why the first days are left out
+    assert app.get("vega_lite_chart")  # the bars are drawn
 
 
 def test_no_two_tips_on_a_page_share_a_label_so_each_says_what_it_is_about(
@@ -1625,7 +1628,7 @@ def test_the_daily_card_speaks_plainly_on_both_pages(export: Path) -> None:
 
         assert "Вакансії по днях" in html, page
         assert "що рахувати" in html, page  # the tip says what the card is
-        assert ('<div class="dw-radial">' in html) == (page == "market"), page  # home: lines
+        assert '<div class="dw-radial">' not in html, page  # lines first, the ring on request
         key = "home_metric" if page == "home" else "mk_metric"
         assert app.selectbox(key=key).label == "Що рахувати", page
 

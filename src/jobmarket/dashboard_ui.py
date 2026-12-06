@@ -34,53 +34,69 @@ from jobmarket import dashboard_resume as dr
 from jobmarket import dashboard_sync as sync
 from jobmarket import dashboard_theme as theme
 
-CACHE_SECONDS = 300  # the data changes once a day; five minutes keeps a deploy's new files visible
+
+# The data is read once per version of its file, not once per few minutes: on a small host reading
+# the catalog (about half a second of work on a fast machine) cost the first visitor after every
+# pause many seconds. The cache key carries the modification time of the file, so a new export is
+# picked up at once; ``cache_resource`` hands out the one frame without copying it for each visit,
+# and a shallow copy keeps a page that adds a column from changing it for everybody.
+def _stamp(path: Path) -> int:
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return 0  # missing: the loader below says so
 
 
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
-def _table(directory: str, name: str) -> pd.DataFrame:
+@st.cache_resource(show_spinner=False)
+def _table(directory: str, name: str, stamp: int) -> pd.DataFrame:
     return dd.read_table(Path(directory), name)
 
 
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
-def _json(directory: str, name: str) -> dict[str, Any]:
+@st.cache_resource(show_spinner=False)
+def _json(directory: str, name: str, stamp: int) -> dict[str, Any]:
     return dd.read_json(Path(directory), name)
 
 
 def table(name: str) -> pd.DataFrame:
     """A gold table; a missing file or column is shown as a message and stops the page."""
+    directory = dd.data_dir()
     try:
-        return _table(str(dd.data_dir()), name)
+        stamp = _stamp(directory / f"{name}.parquet")
+        return _table(str(directory), name, stamp).copy(deep=False)
     except dd.DataError as error:
         st.error(f"Немає даних: {error}")
         st.stop()
 
 
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
-def _catalog(directory: str) -> pd.DataFrame | None:
+@st.cache_resource(show_spinner=False)
+def _catalog(directory: str, stamp: int) -> pd.DataFrame | None:
     return dd.read_catalog(Path(directory))
 
 
 def catalog() -> pd.DataFrame | None:
     """The vacancy catalog, or None when this export has none (one from before it was built)."""
+    directory = dd.data_dir()
     try:
-        return _catalog(str(dd.data_dir()))
+        found = _catalog(str(directory), _stamp(directory / dd.CATALOG_FILE))
     except dd.DataError as error:
         st.error(f"Немає даних: {error}")
         st.stop()
+    return None if found is None else found.copy(deep=False)
 
 
 def optional_document(name: str) -> dict[str, Any] | None:
     """A JSON file the page can do without (None when it is missing)."""
+    directory = dd.data_dir()
     try:
-        return _json(str(dd.data_dir()), name)
+        return _json(str(directory), name, _stamp(directory / name))
     except dd.DataError:
         return None
 
 
 def document(name: str) -> dict[str, Any]:
+    directory = dd.data_dir()
     try:
-        return _json(str(dd.data_dir()), name)
+        return _json(str(directory), name, _stamp(directory / name))
     except dd.DataError as error:
         st.error(f"Немає даних: {error}")
         st.stop()
@@ -219,7 +235,10 @@ FRESH_MINUTES = 36 * 60  # the SLO "data at most 36 h old": a dot that turns amb
 def sidebar_footer() -> None:
     """How long ago the data was refreshed, at the foot of the menu on every page."""
     try:
-        exported = _json(str(dd.data_dir()), "last_update.json")["exported_at"]
+        directory = dd.data_dir()
+        exported = _json(
+            str(directory), "last_update.json", _stamp(directory / "last_update.json")
+        )["exported_at"]
     except (dd.DataError, KeyError):
         return  # the pages say "no data" themselves; the menu stays quiet
     minutes = dd.age_minutes(exported)
@@ -442,11 +461,9 @@ def filter_tags(chosen: list[tuple[str, list[str]]]) -> list[tuple[str, str]]:
 
 
 def ring_period(key: str) -> int:
-    """The choice of how many days a ring of days shows; a month until another is chosen."""
+    """The choice of how many days the days of the market show; a month until another is chosen."""
     st.session_state.setdefault(key, list(dd.RING_PERIODS)[-1])
-    chosen = st.segmented_control(
-        "Період", list(dd.RING_PERIODS), key=key, required=True, label_visibility="collapsed"
-    )
+    chosen = st.segmented_control("Період", list(dd.RING_PERIODS), key=key, required=True)
     return dd.RING_PERIODS[str(chosen)]
 
 
@@ -456,11 +473,27 @@ DAILY_VIEWS = ("Лінії", "Кільце")
 def daily_view(key: str) -> str:
     """The choice of how the days are drawn: lines (the clearest) or a ring of dots."""
     st.session_state.setdefault(key, DAILY_VIEWS[0])
-    return str(
-        st.segmented_control(
-            "Вигляд", list(DAILY_VIEWS), key=key, required=True, label_visibility="collapsed"
-        )
-    )
+    return str(st.segmented_control("Вигляд", list(DAILY_VIEWS), key=key, required=True))
+
+
+def daily_controls(prefix: str) -> tuple[str, str, int, str, Any]:
+    """The choices over "vacancies by day", in two rows that line up: what to count and how to
+    split it; then the period and the way to draw it. The last item is a free cell at the end of
+    the second row, for the page's own control (the home page's filters)."""
+    first, second, _ = st.columns([3, 3, 2])
+    metric = first.selectbox("Що рахувати", list(dd.METRICS), key=f"{prefix}_metric")
+    split = second.selectbox("Ділити за", list(dd.BREAKDOWNS), key=f"{prefix}_split")
+    period, drawn, extra = st.columns([3, 3, 2], vertical_alignment="bottom")
+    with period:
+        days = ring_period(f"{prefix}_period")
+    with drawn:
+        view = daily_view(f"{prefix}_view")
+    return str(metric), str(split), days, view, extra
+
+
+def draw_daily(view: str, market: pd.DataFrame, metric: str, split: str, dates: list[Any]) -> None:
+    """The days of the market in the way chosen: lines or a ring of dots."""
+    (daily_lines if view == DAILY_VIEWS[0] else daily_ring)(market, metric, split, dates)
 
 
 def _daily_wide(

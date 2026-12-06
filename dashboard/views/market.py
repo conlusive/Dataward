@@ -2,7 +2,6 @@ import streamlit as st
 
 from jobmarket import dashboard_charts as charts
 from jobmarket import dashboard_data as dd
-from jobmarket import dashboard_dots as dots
 from jobmarket import dashboard_theme as theme
 from jobmarket import dashboard_ui as ui
 
@@ -75,7 +74,7 @@ dynamics, vacancies_tab, categories_tab, levels_tab, table_tab = st.tabs(
 )
 # only the open tab is built, so the charts of the closed ones cost nothing; Streamlit forgets a
 # widget it did not draw, so the selectors of a closed tab are kept by hand
-ui.keep("mk_metric", "mk_split", "mk_period")
+ui.keep("mk_metric", "mk_split", "mk_period", "mk_view")
 
 with dynamics:
     if dynamics.open:
@@ -83,16 +82,9 @@ with dynamics:
         @st.fragment
         def breakdown_panel() -> None:
             """Only this panel reruns when a selector changes."""
-            with ui.card("Вакансії по днях", ui.DAILY_NOTE, boxed=False):
-                with st.container(horizontal=True, vertical_alignment="bottom"):
-                    metric = st.selectbox(
-                        "Що рахувати", list(dd.METRICS), key="mk_metric", width=220
-                    )
-                    split = st.selectbox(
-                        "Ділити за", list(dd.BREAKDOWNS), key="mk_split", width=220
-                    )
-                    days = ui.ring_period("mk_period")
-                ui.daily_ring(selected, metric, split, dd.last_days(market, days))
+            with ui.card("Вакансії по днях", ui.DAILY_NOTE_LINES, boxed=False):
+                metric, split, days, view, _ = ui.daily_controls("mk")
+                ui.draw_daily(view, selected, metric, split, dd.last_days(market, days))
 
         breakdown_panel()
         # the start of collection: every vacancy is "new" while the base fills (not news)
@@ -109,16 +101,13 @@ with dynamics:
                 " Початок збору не показано: база була порожня, і всі вакансії були «новими»."
             )
         with ui.card("Нові й закриті за днями", flow_note, boxed=False):
-            ui.html(
-                dots.flow(
-                    [f"{day:%d.%m}" for day in shown_days["date"]],
-                    shown_days["new_vacancies"].tolist(),
-                    shown_days["closed_vacancies"].tolist(),
-                    new_colour=theme.SERIES[0],
-                    closed_colour=theme.SERIES[1],
+            ui.chart(
+                charts.daily_flow(
+                    shown_days.rename(
+                        columns={"new_vacancies": "new", "closed_vacancies": "closed"}
+                    )[["date", "new", "closed"]]
                 )
             )
-            ui.html(theme.legend(["Нові", "Закриті"], [theme.SERIES[0], theme.SERIES[1]]))
 
 with vacancies_tab:
     if vacancies_tab.open:
