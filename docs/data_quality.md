@@ -50,6 +50,15 @@ Where this differs from the original plan: the volume check uses the listings se
 5% because about 10% of real vacancies name no known skill. `parse_failures` counts vacancy pages
 only; the survey loader also logs parse tasks, with rows instead of pages.
 
+## Clean text in the gold layer
+
+Pages carry the leftovers of their editors: non-breaking spaces, tabs, zero-width characters, double
+spaces, a name once in capitals and once not, once in quotes and once without. `stg_vacancies` cleans
+the title and the company of every vacancy, history included (`warehouse/macros/clean_text.sql`), and
+gives one company one spelling, the one most of its vacancies use. Two dbt tests keep it that way:
+`assert_text_is_clean` and `assert_one_spelling_per_company` (errors: a build that publishes a dirty
+catalog does not pass). On the export of 6 December they would have flagged 153 rows and 38 companies.
+
 ## When a check fails
 
 1. `uv run python -c "import duckdb; print(duckdb.connect('data/jobmarket.duckdb', read_only=True).sql(\"select * from ops_dq_results where status in ('warn','error') order by created_at desc limit 20\"))"`

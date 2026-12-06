@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (clean data)
+- **Titles and companies are clean text** for the whole history: non-breaking and zero-width spaces,
+  tabs and doubled spaces are gone (about 150 rows had them), a name wrapped in quotes loses them.
+- **One employer, one spelling**: "EVOPLAY" and "Evoplay", "RISK Inc" and "Risk Inc." are counted as one
+  company (38 such groups), by the spelling most vacancies use. Two dbt tests guard both rules.
+
 ### Changed (faster pages, clearer graphs)
 - **The data is read once per version of its files**, not again every five minutes: the cache key carries
   the file's modification time, so the first visitor after a pause no longer waits for the catalog to be

@@ -326,6 +326,35 @@ def test_two_spellings_of_a_direction_are_published_as_one(db: Path) -> None:
     ) == [("Python",), ("SysAdmin",)]
 
 
+def test_titles_and_companies_are_published_as_clean_text_with_one_spelling_per_company(
+    db: Path,
+) -> None:
+    dirty = {
+        "dou:1": ("Senior\u00a0Python  Developer\u200b", '"Acme"'),  # nbsp, two spaces, zero-width
+        "dou:2": (" QA\tEngineer\u2060 ", "ACME"),  # tab, word joiner, another case
+        "dou:3": ("Інженер \u2011 технолог", "Foo\u00a0  Bar"),  # non-breaking hyphen
+        "dou:4": ("Developer", "«Acme»"),
+    }
+    con = duckdb.connect(str(db))
+    for vid, (title, company) in dirty.items():
+        con.execute(
+            "UPDATE silver_vacancies SET title = ?, company = ? WHERE id = ?", [title, company, vid]
+        )
+    con.close()
+
+    _dbt(db, "build", "--vars", SMALL)
+
+    assert _rows(
+        db,
+        "SELECT vacancy_id, title, company FROM fct_vacancy_catalog ORDER BY vacancy_id",
+    ) == [
+        ("dou:1", "Senior Python Developer", "Acme"),
+        ("dou:2", "QA Engineer", "Acme"),
+        ("dou:3", "Інженер - технолог", "Foo Bar"),
+        ("dou:4", "Developer", "Acme"),
+    ]
+
+
 def test_with_the_default_thresholds_these_few_rows_publish_nothing(db: Path) -> None:
     _dbt(db, "build")
 
