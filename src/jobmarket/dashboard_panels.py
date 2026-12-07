@@ -20,22 +20,27 @@ _SCRIPT: Final = """
   }));
   // a click on the field or the arrow of an open list closes it (by default it opens it again)
   let swallow = false;
-  const toggles = (target) => {
+  const openBox = (target) => {  // the field of an open list the click is on, or null
     const field = target.closest('[data-testid="stMultiSelect"], [data-testid="stSelectbox"]');
-    if (!field) return false;
+    if (!field) return null;
     const box = field.querySelector('[role="combobox"]');
-    if (!box || box.getAttribute('aria-expanded') !== 'true') return false;
-    return !!(target.closest('[role="combobox"]') || target.closest('[aria-haspopup="listbox"]')
-      || target.matches('[data-testid="stMultiSelectTagsContainer"], [role="group"]'));
+    if (!box || box.getAttribute('aria-expanded') !== 'true') return null;
+    const onToggle = target.closest('[role="combobox"], [aria-haspopup="listbox"]')
+      || target.matches('[data-testid="stMultiSelectTagsContainer"], [role="group"]');
+    return onToggle ? box : null;
   };
   addEventListener('pointerdown', (event) => {
     const target = event.target;
-    if (!(target instanceof Element) || !toggles(target)) return;
+    const box = target instanceof Element ? openBox(target) : null;
+    if (!box) return;
     event.preventDefault();
     event.stopPropagation();
     swallow = true;
-    const field = document.activeElement;
-    if (field instanceof HTMLElement) field.blur();
+    // the focus may sit on the list rather than the field: close it on the field itself
+    box.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true,
+    }));
+    box.blur();
   }, true);
   for (const name of ['mousedown', 'pointerup', 'mouseup', 'click']) {
     addEventListener(name, (event) => {
