@@ -2252,3 +2252,27 @@ def test_the_catalog_filters_by_group_and_narrows_its_directions(with_catalog: P
     assert int(_found(app)) <= int(narrowed)  # the one open Java vacancy is closed
     next(b for b in app.button if b.label == "Скинути").click().run()
     assert app.multiselect(key="cat_groups").value == [] and _found(app) == everything
+
+
+def test_the_catalog_writes_its_search_into_the_address(with_catalog: Path) -> None:
+    app = _run("catalog")
+
+    app.text_input(key="cat_q").input("python").run()
+    app.session_state["cat_levels"] = ["senior"]
+    app.run()
+
+    assert app.query_params["q"] == "python" and app.query_params["l"] == "senior"
+
+
+def test_a_reloaded_address_brings_the_search_back_and_ignores_what_is_not_offered(
+    with_catalog: Path,
+) -> None:
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
+    app.query_params.update({"q": "python", "l": ["senior", "nonsense"], "since": "за рік"})
+
+    app = app.switch_page("views/catalog.py").run()
+
+    assert not app.exception
+    assert app.text_input(key="cat_q").value == "python"
+    assert app.session_state["cat_levels"] == ["senior"]  # an unknown level is dropped
+    assert app.session_state["cat_since"] == "будь-коли"  # and an unknown period is unset

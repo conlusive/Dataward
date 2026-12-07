@@ -42,8 +42,14 @@ def unset(name: str) -> Any:
     return list(value) if isinstance(value, list) else value
 
 
+ui.restore_catalog_from_url()  # a reload or a shared link opens the same search
 for key in DEFAULTS:
     st.session_state.setdefault(key, unset(key))
+for key, allowed in (
+    ("cat_since", SINCE), ("cat_experience", EXPERIENCE), ("cat_skill_mode", ("усі", "будь-яка")),
+):  # fmt: skip
+    if st.session_state[key] not in allowed:  # an address edited by hand
+        st.session_state[key] = unset(key)
 
 
 def clear(*names: str) -> None:
@@ -272,6 +278,7 @@ chosen: list[tuple[bool, str, str, Callable[..., None], tuple[str, ...]]] = [
      ("cat_resume",)),
 ]  # fmt: skip
 active = [item[1:] for item in chosen if item[0]]
+ui.catalog_to_url()  # before a stop below: an empty result is a state worth keeping too
 
 with head:
     ui.header(
@@ -361,7 +368,7 @@ with list_tab:
     ui.vacancy_list(
         result, key="cat", profile=ui.owner_profile(), catalog=catalog, shares=shares,
         use_resume=mode != ui.CAT_OFF,
-        order=dd.BY_MATCH if resume and mode == ui.CAT_ONLY else dd.NEWEST,
+        order=dd.BY_MATCH if resume and mode == ui.CAT_ONLY else dd.NEWEST, in_url=True,
     )  # fmt: skip
 
 with skills_tab:

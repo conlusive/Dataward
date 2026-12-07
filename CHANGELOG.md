@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (the catalog remembers where you were)
+- **The search, the filters, the order, the page and the open vacancy live in the address**
+  (`/catalog?q=python&l=senior&p=1&v=djinni:123`): a reload, a dropped connection or a shared link opens
+  the same list at the same vacancy. Values that the page does not offer are dropped.
+
 ### Changed (filters that close)
 - **A list closes after a choice** (the page then updates once), and a panel of filters has a "Готово"
   button at its top; Escape and a click outside still close both (`dashboard_panels.py`).

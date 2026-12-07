@@ -179,6 +179,87 @@ CATALOG_FILTERS: dict[str, Any] = {
     "cat_open": True, "cat_since": "будь-коли", "cat_cities": [], "cat_experience": "будь-який",
     "cat_resume": "показувати збіг",
 }  # fmt: skip
+# The catalog keeps its state in the address (``?q=python&l=senior&v=djinni:123``): a reload, a
+# dropped connection (a new session on the host) or a shared link opens the same search, page and
+# vacancy. The names are short because they are read in the address bar.
+CATALOG_URL: dict[str, str] = {
+    "cat_q": "q", "cat_groups": "g", "cat_dirs": "d", "cat_levels": "l", "cat_sources": "s",
+    "cat_skills": "k", "cat_skill_mode": "km", "cat_salary_only": "pay", "cat_min_salary": "min",
+    "cat_remote": "remote", "cat_open": "open", "cat_since": "since", "cat_cities": "c",
+    "cat_experience": "exp", "cat_resume": "cv",
+}  # fmt: skip
+LIST_URL = {"sort": "sort", "page": "p", "shown": "v"}  # the list: its order, page, open vacancy
+URL_TEXT_MAX = 200  # a value longer than this in the address is not ours
+
+
+def _from_url(raw: list[str], default: Any) -> Any:
+    """An address value in the type of the filter's unset value; None when it does not fit."""
+    if isinstance(default, list):
+        return [value[:URL_TEXT_MAX] for value in raw if value]
+    value = raw[-1] if raw else ""
+    if isinstance(default, bool):
+        return {"1": True, "0": False}.get(value)
+    if isinstance(default, int):
+        return int(value) if value.isdigit() else None
+    return value[:URL_TEXT_MAX]
+
+
+def restore_catalog_from_url(key: str = "cat") -> None:
+    """Once a visit: put the catalog's filters, order, page and open vacancy back from the address.
+
+    Values are checked against what the page offers later on (an unknown direction or skill is
+    dropped there), so a hand-edited address can only narrow or widen the search.
+    """
+    if st.session_state.get("_url_restored"):
+        return
+    st.session_state["_url_restored"] = True
+    params = st.query_params
+    for name, short in CATALOG_URL.items():
+        if short in params:
+            value = _from_url(params.get_all(short), CATALOG_FILTERS[name])
+            if value is not None:
+                st.session_state[name] = value
+    pending: dict[str, Any] = {}
+    if LIST_URL["sort"] in params:
+        st.session_state[f"_{key}_order"] = params[LIST_URL["sort"]][:URL_TEXT_MAX]
+    if params.get(LIST_URL["page"], "").isdigit():
+        pending["page"] = int(params[LIST_URL["page"]])
+    if LIST_URL["shown"] in params:
+        pending["shown"] = params[LIST_URL["shown"]][:URL_TEXT_MAX]
+    if pending:
+        st.session_state[f"_{key}_pending"] = pending
+
+
+def catalog_to_url(key: str = "cat") -> None:
+    """Write the catalog's state into the address: only what differs from the unset values."""
+    wanted: dict[str, str | list[str]] = {}
+    for name, short in CATALOG_URL.items():
+        value = st.session_state.get(name, CATALOG_FILTERS[name])
+        if value == CATALOG_FILTERS[name]:
+            continue
+        if isinstance(value, list):
+            wanted[short] = [str(item) for item in value]
+        elif isinstance(value, bool):
+            wanted[short] = "1" if value else "0"
+        else:
+            wanted[short] = str(value)
+    order = st.session_state.get(f"_{key}_order")
+    if order:
+        wanted[LIST_URL["sort"]] = str(order)
+    page = st.session_state.get(f"{key}_page", 0)
+    if page:
+        wanted[LIST_URL["page"]] = str(page)
+    shown = st.session_state.get(f"{key}_shown")
+    if shown:
+        wanted[LIST_URL["shown"]] = str(shown)
+    current = {name: st.query_params.get_all(name) for name in st.query_params}
+    as_lists = {
+        name: value if isinstance(value, list) else [value] for name, value in wanted.items()
+    }
+    if current != as_lists:  # the address changes only when the state did (no needless history)
+        st.query_params.from_dict(wanted)
+
+
 # what the catalog does with an uploaded resume
 CAT_OFF, CAT_SHOW, CAT_ONLY = (
     "не враховувати",
@@ -940,6 +1021,7 @@ def vacancy_list(
     shares: dict[str, float],
     order: str = dd.NEWEST,
     use_resume: bool = True,
+    in_url: bool = False,
 ) -> None:
     """Vacancies as a list with the chosen one already open beside it (no clicking into a table).
 
@@ -974,6 +1056,11 @@ def vacancy_list(
             st.session_state[f"{key}_sig"] = signature
             st.session_state[f"{key}_page"] = 0
             st.session_state.pop(f"{key}_shown", None)
+        pending = st.session_state.pop(f"_{key}_pending", None)
+        if pending:  # the page and vacancy of a reloaded address, once the list is built
+            st.session_state[f"{key}_page"] = pending.get("page", 0)
+            if "shown" in pending:
+                st.session_state[f"{key}_shown"] = pending["shown"]
         page, first, last = dd.page_of(
             len(ordered), st.session_state.get(f"{key}_page", 0), dd.PAGE_SIZE
         )
@@ -1020,6 +1107,8 @@ def vacancy_list(
             row = shown.iloc[ids.index(opened)]
             vacancy_card(row, profile=profile, use_resume=use_resume)
             analysis_block(row, dd.vacancy_analysis(row, catalog, shares), mine)
+        if in_url:  # a click in the list reruns only this part: the address follows it here
+            catalog_to_url(key)
         st.session_state[f"{key}_picked"] = [
             {
                 "id": str(r["vacancy_id"]), "title": str(r["title"]),
