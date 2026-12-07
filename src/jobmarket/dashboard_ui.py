@@ -27,6 +27,7 @@ from jobmarket import dashboard_mascot as mascot
 from jobmarket import dashboard_memory as memory
 from jobmarket import dashboard_mobile as dmo
 from jobmarket import dashboard_motion as dm
+from jobmarket import dashboard_panels as dpn
 from jobmarket import dashboard_profile as pr
 from jobmarket import dashboard_progress as pg
 from jobmarket import dashboard_resources as rs
@@ -207,6 +208,11 @@ def popover_key(name: str) -> str:
     return f"{name}~{st.session_state.get(_POPOVERS, 0)}"
 
 
+def panel_done() -> None:
+    """The "Готово" button at the top of a popover: it closes the panel."""
+    html(dpn.done_button())
+
+
 def renew_popovers() -> None:
     """Call it whenever code clears a filter that lives in a popover (a reset, a removed chip).
 
@@ -331,6 +337,7 @@ def scripts() -> None:
         st.html(dm.script(), unsafe_allow_javascript=True)
         st.html(dmo.script(), unsafe_allow_javascript=True)
         st.html(dic.script(), unsafe_allow_javascript=True)
+        st.html(dpn.script(), unsafe_allow_javascript=True)
         cookie = _resume_cookie()
         if cookie is not None:  # last: coming and going, it moves none of the others
             st.html(cookie, unsafe_allow_javascript=True)

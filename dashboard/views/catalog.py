@@ -177,6 +177,7 @@ with st.container(key="cat_filters"):
             format_func=lambda mode: f"{RESUME_MODES[mode]} {mode}",
         )  # fmt: skip
     with popover:
+        ui.panel_done()
         st.multiselect(
             "Місто", options["cat_cities"], placeholder="Будь-яке", select_all=False,
             **in_popover("cat_cities"),

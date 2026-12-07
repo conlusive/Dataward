@@ -111,6 +111,7 @@ def breakdown_panel() -> None:
     with ui.card("Вакансії по днях", ui.DAILY_NOTE_LINES, boxed=False):
         metric, split, days, view, extra = ui.daily_controls("home", market)
         with extra, st.popover("Фільтри", icon=":material/tune:", width="stretch"):
+            ui.panel_done()
             sources_key, levels_key, categories_key, groups_key = map(ui.popover_key, RING_FILTERS)
             chosen = ui.market_filters(
                 market,

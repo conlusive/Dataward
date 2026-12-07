@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed (filters that close)
+- **A list closes after a choice** (the page then updates once), and a panel of filters has a "Готово"
+  button at its top; Escape and a click outside still close both (`dashboard_panels.py`).
+- **Panels and lists look like sheets**: rounded, with a soft shadow, room around the options and a short
+  opening motion (none with reduced motion).
+
 ### Added (directions in groups)
 - **Every direction belongs to a group** (`warehouse/seeds/category_group.csv`): "DevOps", "SysAdmin", "DBA"
   and "FinOps" are "DevOps та інфраструктура"; IT, marketing, sales, finance and HR are separate groups
