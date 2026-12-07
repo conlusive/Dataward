@@ -18,6 +18,33 @@ _SCRIPT: Final = """
   const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', {
     key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true,
   }));
+  // a click on the field or the arrow of an open list closes it (by default it opens it again)
+  let swallow = false;
+  const toggles = (target) => {
+    const field = target.closest('[data-testid="stMultiSelect"], [data-testid="stSelectbox"]');
+    if (!field) return false;
+    const box = field.querySelector('[role="combobox"]');
+    if (!box || box.getAttribute('aria-expanded') !== 'true') return false;
+    return !!(target.closest('[role="combobox"]') || target.closest('[aria-haspopup="listbox"]')
+      || target.matches('[data-testid="stMultiSelectTagsContainer"], [role="group"]'));
+  };
+  addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !toggles(target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    swallow = true;
+    const field = document.activeElement;
+    if (field instanceof HTMLElement) field.blur();
+  }, true);
+  for (const name of ['mousedown', 'pointerup', 'mouseup', 'click']) {
+    addEventListener(name, (event) => {
+      if (!swallow) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (name === 'click') swallow = false;
+    }, true);
+  }
   addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;

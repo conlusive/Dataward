@@ -747,16 +747,20 @@ button[kind="pills"], button[kind="pillsActive"], [data-testid="stBaseButton-pil
 [data-testid="stPopoverBody"] { border: 1px solid var(--line); border-radius: 16px;
   background: var(--card); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); padding: 1rem 1.1rem;
   max-height: min(72vh, 640px); overflow-y: auto; animation: dw-sheet 140ms ease-out; }
+/* a list is wide enough for the longest group ("DevOps та інфраструктура (673)"; its rows are
+   placed by a virtual list, so it cannot size itself to them) and appears without motion: it is
+   drawn again at every rerun, and a fade would flicker */
 [data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxDropdown"] {
   border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-  overflow: hidden; animation: dw-sheet 120ms ease-out; }
+  min-width: min(19rem, calc(100vw - 1.5rem)) !important; }
+[data-testid="stMultiSelectDropdown"] [role="option"],
+[data-testid="stSelectboxDropdown"] [role="option"] { white-space: nowrap; }
 [data-testid="stMultiSelectDropdown"] [role="option"],
 [data-testid="stSelectboxDropdown"] [role="option"] { border-radius: 8px; min-height: 36px; }
 @keyframes dw-sheet { from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  [data-testid="stPopoverBody"], [data-testid="stMultiSelectDropdown"],
-  [data-testid="stSelectboxDropdown"] { animation: none; } }
+  [data-testid="stPopoverBody"] { animation: none; } }
 /* "Готово" sits at the top right of a panel, where it is seen without scrolling */
 .dw-done { display: block; margin: 0 0 0.25rem auto; height: 2rem; padding: 0 1rem; border: 0;
   border-radius: 999px; background: var(--accent); color: var(--on-block); font: inherit;
